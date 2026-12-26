@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23FFF038'/%3E%3Ccircle cx='16' cy='18' r='9' fill='%230E121F'/%3E%3Cpath d='M9 13 8 6l6 4zm14 0 1-7-6 4z' fill='%230E121F'/%3E%3Ccircle cx='12.8' cy='17.5' r='2' fill='none' stroke='%23FFD84D' stroke-width='1.5'/%3E%3Ccircle cx='19.2' cy='17.5' r='2' fill='none' stroke='%23FFD84D' stroke-width='1.5'/%3E%3C/svg%3E" />
+    <title>Cosmic KeyCat｜2.5D 八方向宇宙守門貓 · 防洩密與企業右鍵查庫展台</title>
+  </head>
+  <body>
+    <div class="kc-app">
+      <header class="kc-bar">
+        <div class="kc-brand">
+          <span class="kc-brand-mark" aria-hidden="true"></span>
+          <strong>COSMIC KEYCAT</strong>
+          <span class="kc-brand-sub">宇宙守門貓 · 2.5D 18 骨八方向 · 0 bytes 上傳</span>
+        </div>
+        <div class="kc-controls">
+          <div class="kc-coat-group" role="group" aria-label="切換宇宙貓毛色">
+            <button type="button" class="kc-pill is-active" data-coat="cosmic" aria-pressed="true">宇宙黑貓</button>
+            <button type="button" class="kc-pill" data-coat="cobalt" aria-pressed="false">鈷藍星貓</button>
+            <button type="button" class="kc-pill" data-coat="nebula" aria-pressed="false">銀河奶油</button>
+          </div>
+          <button type="button" id="btn-sheet" class="kc-toggle" aria-pressed="false">Sprite sheet</button>
+          <button type="button" id="btn-bones" class="kc-toggle" aria-pressed="false">Show bones</button>
+          <label class="kc-vol-pill" title="拖動音量條，宇宙貓會張嘴喵叫！">
+            <span>喵音量</span>
+            <input id="vol-slider" type="range" min="10" max="100" value="65" aria-label="調整宇宙貓音量並觸發喵叫" />
+          </label>
+          <button type="button" id="btn-sound" class="kc-toggle" aria-pressed="false">音效：關</button>
+        </div>
+      </header>
+
+      <main class="kc-main">
+        <section class="kc-stage-card" aria-label="宇宙貓互動游標舞台">
+          <div class="kc-stage-head">
+            <div class="kc-stage-head-l">
+              <span class="kc-mac-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span id="stage-state-badge" class="kc-state-chip">IDLE · 待機觀察</span>
+            </div>
+            <span class="kc-stage-hint">移游標追趕 · 拖曳毛線球 · 舞台右鍵看貓戳選單 · 猛晃會暈</span>
+          </div>
+
+          <div id="stage-wrap" class="kc-stage-wrap">
+            <canvas id="cat-canvas" aria-label="互動宇宙守門貓畫布"></canvas>
+
+            <!-- 桌面彩蛋檔案圖示（對標 meow.txt / 2027.txt） -->
+            <button type="button" id="stage-file-icon" class="kc-stage-file" title="點擊或右鍵開啟 secret.env 彩蛋選單">
+              <span class="kc-file-page" aria-hidden="true">ENV</span>
+              <span class="kc-file-name">secret.env</span>
+            </button>
+            <div id="stage-file-menu" class="kc-file-menu" role="menu" hidden>
+              <button type="button" role="menuitem" data-file-act="leak" data-poke="要咬這份金鑰嗎？">貼進 AI 試測飛撲咬碎</button>
+              <button type="button" role="menuitem" data-file-act="kb" data-poke="戴眼鏡幫你查！">戴眼鏡查企業資安規範</button>
+              <button type="button" role="menuitem" data-file-act="yarn" data-poke="丟球球！快丟！">把毛線球丟出去追</button>
+              <button type="button" role="menuitem" data-file-act="roll" data-poke="翻肚撒嬌嗎？">翻肚打滾撒嬌</button>
+              <button type="button" role="menuitem" data-file-act="sleep" data-poke="要睡覺了嗎…">原地捲尾打盹</button>
+            </div>
+
+            <!-- 16 組即時八方向動畫 Sprite Sheet 浮層 -->
+            <div id="sheet-overlay" class="kc-sheet-overlay" hidden aria-label="16 組 2.5D 八方向即時動作表">
+              <div class="kc-sheet-head">
+                <strong>16 組 2.5D 八方向即時動作表（點方位盤轉角度，點任一格回舞台演練）</strong>
+                <button type="button" id="btn-sheet-close" class="kc-mini-btn">回到互動舞台</button>
+              </div>
+              <div id="sheet-host" class="kc-sheet-host"></div>
+            </div>
+
+            <div id="stage-toast" class="kc-stage-toast" aria-live="polite"></div>
+          </div>
+
+          <div class="kc-dock" role="group" aria-label="11 組即時動作觸發">
+            <button type="button" data-action="walk">漫步</button>
+            <button type="button" data-action="leftPaw">左爪拍</button>
+            <button type="button" data-action="rightPaw">右爪拍</button>
+            <button type="button" data-action="bothPaws">雙爪拍</button>
+            <button type="button" data-action="yarn">丟毛線球</button>
+            <button type="button" data-action="stretch">伸懶腰</button>
+            <button type="button" data-action="roll">翻肚打滾</button>
+            <button type="button" data-action="volume">喵一下</button>
+            <button type="button" data-action="purrTurn">呼嚕轉圈</button>
+            <button type="button" data-action="spinFall">暈眩翻倒</button>
+            <button type="button" data-action="sleep">捲尾小睡</button>
+          </div>
+        </section>
+
+        <section class="kc-guard-card" aria-label="防洩密與企業右鍵查庫實測面板">
+          <div class="kc-panel-tabs" role="tablist" aria-label="切換實測模式">
+            <button type="button" role="tab" id="tab-paste" class="kc-tab is-active" aria-selected="true" data-mode="paste">
+              01 · 貼上防洩密守門
+            </button>
+            <button type="button" role="tab" id="tab-kb" class="kc-tab" aria-selected="false" data-mode="kb">
+              02 · 企業右鍵查公司資料
+            </button>
+            <span class="kc-net-badge" title="純本機瀏覽器執行，絕不送出外部請求">NET: 0 B</span>
+          </div>
+
+          <!-- 模式 01：貼上門口攔截 -->
+          <div id="pane-paste" class="kc-pane">
+            <div class="kc-guard-head">
+              <div>
+                <p class="kc-kicker">PASTE GATE / 貼上門口攔截實測</p>
+                <h1>貼上含金鑰或個資的文字，看宇宙貓怎麼飛撲咬掉</h1>
+              </div>
+            </div>
+
+            <div class="kc-scenarios" role="group" aria-label="一鍵模擬貼上情境">
+              <button type="button" data-scenario="env">貼入 .env API 金鑰</button>
+              <button type="button" data-scenario="pii">貼入客戶個資＋內網 IP</button>
+              <button type="button" data-scenario="db">貼入 DB 帳密＋私鑰</button>
+              <button type="button" data-scenario="safe" class="is-safe">貼入正常文案（應放行）</button>
+            </div>
+
+            <div class="kc-chat-box">
+              <label for="ai-input" class="kc-chat-label">模擬 AI 對話輸入框（支援真的按 Ctrl+V 貼上）</label>
+              <textarea
+                id="ai-input"
+                rows="4"
+                placeholder="試著點上方情境鈕，或自己複製一段含 sk-proj-...、0912-345-678、192.168.1.20 或下方自訂詞的文字按 Ctrl+V 貼上..."
+              ></textarea>
+              <div id="intercept-banner" class="kc-intercept" hidden aria-live="assertive"></div>
+              <div class="kc-chat-foot">
+                <span id="guard-status" class="kc-guard-status">門口守衛就緒 · 尚未攔截</span>
+                <div class="kc-chat-actions">
+                  <button type="button" id="btn-restore" class="kc-mini-btn" hidden>還原原值（示範）</button>
+                  <button type="button" id="btn-clear" class="kc-mini-btn">清空</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="kc-custom-box">
+              <div class="kc-custom-head">
+                <label for="custom-word-input">第 3 層：本機自訂敏感詞（例如公司名、客戶代號）</label>
+                <button type="button" id="btn-rules" class="kc-link-btn" aria-expanded="false">展開規則透視</button>
+              </div>
+              <form id="custom-word-form" class="kc-custom-form">
+                <input id="custom-word-input" type="text" maxlength="40" placeholder="輸入詞彙，如：星辰精密" />
+                <input id="custom-alias-input" type="text" maxlength="24" placeholder="替換代號（選填，預設 <CUSTOM>）" />
+                <button type="submit">加入</button>
+              </form>
+              <ul id="custom-word-list" class="kc-chip-list" aria-label="已啟用的自訂敏感詞"></ul>
+            </div>
+
+            <div id="rules-drawer" class="kc-rules-drawer" hidden>
+              <p class="kc-rules-title">三層本機規則引擎（零連網、平均掃描 &lt; 1 ms）</p>
+              <ul>
+                <li><strong>L1 固定指紋前綴</strong>：OpenAI / Anthropic / GitHub / AWS / Google / Slack 金鑰、JWT、PEM 私鑰與 DB 連線。</li>
+                <li><strong>L2 數學檢核與熵值把關</strong>：台灣身分證（官方末碼檢核公式）、手機、Email、RFC1918 內網 IP 與高熵密碼賦值。</li>
+                <li><strong>L3 使用者自訂詞表</strong>：比對本機自訂敏感詞並替換為指定代號，不回傳任何伺服器。</li>
+              </ul>
+              <pre id="rules-log" class="kc-rules-log">尚無最近一次掃描紀錄。</pre>
+            </div>
+          </div>
+
+          <!-- 模式 02：企業 Chrome 擴充右鍵查庫模擬 -->
+          <div id="pane-kb" class="kc-pane" hidden>
+            <div class="kc-guard-head">
+              <div>
+                <p class="kc-kicker">ENTERPRISE EXTENSION / 公司 AI 推廣右鍵查庫示範</p>
+                <h1>反白頁面上任一段文字按右鍵，直接查公司規範與踩坑先例</h1>
+              </div>
+            </div>
+
+            <div class="kc-scenarios" role="group" aria-label="一鍵模擬右鍵查詢情境">
+              <button type="button" data-kb-quick="ISMS-P-014 臨時權限回收">查 ISMS-P-014 變更規範</button>
+              <button type="button" data-kb-quick="SIEM 4719 告警與日報查詢 0 筆靜默失敗">查 4719＋0 筆靜默失敗</button>
+              <button type="button" data-kb-quick="尾牙抽獎餐廳訂位預算">測查無依據（應拒答）</button>
+            </div>
+
+            <div id="intranet-mock" class="kc-intranet" tabindex="0">
+              <p class="kc-intranet-hint">在下方模擬內網文字上<strong>拖曳反白後按滑鼠右鍵</strong>（或直接點上方快捷測題）：</p>
+              <div id="intranet-snippets" class="kc-snippets"></div>
+            </div>
+
+            <div id="kb-result" class="kc-kb-result" aria-live="polite">
+              <p class="kc-kb-empty">尚未查詢。右鍵呼叫宇宙貓後，牠會戴上眼鏡查本機知識庫，命中必附檔名與頁碼、查無依據直接拒答。</p>
+            </div>
+
+            <p class="kc-arch-note">
+              <strong>企業落地原理（Chrome Manifest V3）</strong>：IT 用群組原則（GPO）統一派發擴充 → 僅要 <code>activeTab</code> 最小權限 → 同仁反白按右鍵呼叫 <code>contextMenus</code> → 側邊欄帶著個人 SSO 權限查詢內網 RAG／MCP，不跳窗、不外流公司原件。
+            </p>
+          </div>
+        </section>
+      </main>
+
+      <footer class="kc-credit">
+        <span>互動游標貓概念致敬 <a href="https://x.com/bitan_builds" target="_blank" rel="noreferrer">Bitan Paul (@bitan_builds · Cat cursor)</a></span>
+        <span>本頁 2.5D 18 骨八方向引擎、宇宙貓外觀、三層本地防洩密與企業右鍵查庫皆獨立實作 · 0 bytes 上傳</span>
+      </footer>
+    </div>
+
+    <!-- 模擬 Chrome 擴充自訂右鍵選單 -->
+    <div id="ctx-menu" class="kc-ctx-menu" role="menu" hidden>
+      <p id="ctx-preview" class="kc-ctx-preview"></p>
+      <button type="button" role="menuitem" data-ctx="lookup">✦ 叫宇宙貓查公司規範與踩坑庫</button>
+      <button type="button" role="menuitem" data-ctx="explain">✦ 用白話解釋這段給新人聽</button>
+      <button type="button" role="menuitem" data-ctx="redact">✦ 先去敏，切回貼上守門箱</button>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
