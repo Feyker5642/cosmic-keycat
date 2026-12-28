@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "Cosmic KeyCat — Local AI Paste Secret Guard",
+  "short_name": "Cosmic KeyCat",
+  "version": "0.2.0",
+  "description": "Local 0-upload Ctrl+V API key & PII guard with an original 2.5D sticker cat for ChatGPT, Claude, Gemini, DeepSeek, and more.",
+  "permissions": ["storage", "contextMenus"],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "Cosmic KeyCat — Local AI Paste Secret Guard",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*",
+        "https://chat.deepseek.com/*",
+        "https://www.perplexity.ai/*",
+        "https://perplexity.ai/*",
+        "https://poe.com/*",
+        "https://grok.com/*",
+        "https://copilot.microsoft.com/*",
+        "https://notebooklm.google.com/*",
+        "http://127.0.0.1/*",
+        "http://localhost/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  }
+}

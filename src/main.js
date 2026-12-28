@@ -1,17 +1,20 @@
-// Cosmic KeyCat 主控：串接 2.5D 八方向宇宙貓舞台、16 組即時 Sprite Sheet、Show bones、
-// 拖曳毛線球、音量喵叫、secret.env 桌面彩蛋、真實 Ctrl+V 防洩密與企業右鍵查庫。
-// 骨骼在 cosmicRig.js、貼紙著色在 cosmicRenderer.js、守門在 secretGuard.js、查庫在 companyKb.js。
+// Cosmic KeyCat 主控：串接 2.5D 八方向宇宙貓舞台、22 組即時 Sprite Sheet、Show bones、
+// 逗貓星標光點游標、毛線球／蝴蝶／紙箱玩具、真實 Ctrl+V 防洩密、企業右鍵查庫與客製化嵌入工作台。
+// 骨骼在 cosmicRig.js、雙層物理柔影著色在 cosmicRenderer.js、設定結構在 keycatConfig.js。
 
 import "./styles.css";
-import { createCatState, endDragYarn, resizeStage, setPointer, startDragYarn, stepCat, triggerAction } from "./cosmicRig.js";
+import { createCatState, endDragYarn, interactBoxAt, resizeStage, setPointer, startDragYarn, stepCat, triggerAction } from "./cosmicRig.js";
 import { renderStage } from "./cosmicRenderer.js";
 import { createSheetInspector } from "./sheetInspector.js";
 import { restoreRedacted, scanText } from "./secretGuard.js";
 import { lookupCompanyKb, MOCK_INTRANET_SNIPPETS } from "./companyKb.js";
 import { isSoundEnabled, playFoley, playMeow, setMasterVolume, setSoundEnabled } from "./catAudio.js";
+import { createLaserPointer } from "./cursorPointer.js";
+import { createDefaultConfig, decodeConfigHash, normalizeConfig } from "./keycatConfig.js";
+import { createStudioPanel } from "./studioPanel.js";
 
-const STORAGE_KEY = "keycat.customWords.v1";
-const DEFAULT_CUSTOM_WORDS = [{ term: "星辰精密", alias: "CLIENT_A" }];
+const CONFIG_STORAGE_KEY = "keycat.config.v2";
+const LEGACY_WORDS_KEY = "keycat.customWords.v1";
 
 const SCENARIOS = {
   env: "請幫我除錯這段設定檔：\nOPENAI_API_KEY=sk-proj-9XkLm4PqRsT2VwXyZ8AbCdEf12345678\nGITHUB_TOKEN=ghp_91aBcDeFgHiJkLmNoPqRsTuVwXyZ0123\n客戶代號：星辰精密 專案先別寫進公開文件。",
@@ -25,34 +28,45 @@ const CLIP_LABELS = {
   walk: "WALK · 八方向漫步",
   run: "RUN · 衝刺追趕",
   sit: "SIT · 優雅端坐",
+  loaf: "LOAF · 圓潤吐司趴",
+  wash: "WASH · 舔爪洗臉",
+  yawn: "YAWN · 打大哈欠",
   stretch: "STRETCH · 伸大懶腰",
   leftPaw: "LEFT PAW · 左爪揮擊",
   rightPaw: "RIGHT PAW · 右爪揮擊",
   bothPaws: "BOTH PAWS · 雙爪連拍",
   purrTurn: "PURR · 呼嚕轉圈",
+  chaseTail: "CHASE TAIL · 開心追尾巴",
   spinFall: "DIZZY · 暈眩翻倒",
   roll: "ROLL · 翻肚打滾",
   sleep: "SLEEP · 捲尾小睡",
   meow: "MEOW · 音量喵叫互動",
+  startled: "STARTLED · 嚇一跳彈飛！",
   alarm: "ALARM · 聞到機密炸毛！",
   pounce: "POUNCE · 拋物線飛撲攔截！",
   chomp: "CHOMP · 咬碎敏感金鑰！",
   inspect: "INSPECT · 戴眼鏡查公司規範",
 };
 
-function loadCustomWords() {
+function loadConfig() {
+  const fromHash = decodeConfigHash(window.location.hash);
+  if (fromHash) return fromHash;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [...DEFAULT_CUSTOM_WORDS];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [...DEFAULT_CUSTOM_WORDS];
-  } catch {
-    return [...DEFAULT_CUSTOM_WORDS];
-  }
+    const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
+    if (raw) return normalizeConfig(JSON.parse(raw));
+    const legacy = localStorage.getItem(LEGACY_WORDS_KEY);
+    if (legacy) {
+      const def = createDefaultConfig();
+      const parsed = JSON.parse(legacy);
+      if (Array.isArray(parsed)) def.guard.customWords = parsed;
+      return normalizeConfig(def);
+    }
+  } catch {}
+  return createDefaultConfig();
 }
 
-function saveCustomWords(list) {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch {}
+function saveConfig(cfg) {
+  try { localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(cfg)); } catch {}
 }
 
 const el = (id) => document.getElementById(id);
@@ -64,6 +78,7 @@ const stageFileIcon = el("stage-file-icon");
 const stageFileMenu = el("stage-file-menu");
 const sheetOverlay = el("sheet-overlay");
 const sheetHost = el("sheet-host");
+const btnPointer = el("btn-pointer");
 const btnSheet = el("btn-sheet");
 const btnSheetClose = el("btn-sheet-close");
 const btnBones = el("btn-bones");
@@ -84,20 +99,27 @@ const customWordList = el("custom-word-list");
 const intranetMock = el("intranet-mock");
 const intranetSnippets = el("intranet-snippets");
 const kbResult = el("kb-result");
+const paneStudio = el("pane-studio");
 const ctxMenu = el("ctx-menu");
 const ctxPreview = el("ctx-preview");
 
 const ctx = canvas.getContext("2d");
 const cat = createCatState(660, 410);
-let coatName = "cosmic";
+let config = loadConfig();
+cat.autoIdle = config.behaviour.autoIdle;
 let showBones = false;
 let sheetOpen = false;
-let customWords = loadCustomWords();
 let pendingPaste = null;
 let activeVault = null;
 let selectedSnippetText = "";
 let toastTimer = 0;
 let lastMeowMs = 0;
+
+const laserPointer = createLaserPointer({
+  scopeEl: document.querySelector(".kc-stage-card"),
+  mode: config.behaviour.pointerMode,
+  color: config.behaviour.pointerColor,
+});
 
 function showToast(msg) {
   stageToast.textContent = msg;
@@ -120,6 +142,7 @@ function syncCanvasSize() {
 function switchTab(mode) {
   el("pane-paste").hidden = mode !== "paste";
   el("pane-kb").hidden = mode !== "kb";
+  paneStudio.hidden = mode !== "studio";
   document.querySelectorAll(".kc-tab").forEach((t) => {
     const on = t.dataset.mode === mode;
     t.classList.toggle("is-active", on);
@@ -129,6 +152,8 @@ function switchTab(mode) {
   if (mode === "kb") {
     triggerAction(cat, "inspect");
     showToast("右鍵查庫模式：反白內網文字按右鍵試試！");
+  } else if (mode === "studio") {
+    studioPanel.sync();
   }
 }
 
@@ -141,13 +166,45 @@ function toggleSheet(open) {
 }
 
 const sheetInspector = createSheetInspector(sheetHost, {
-  getCoat: () => coatName,
+  getCoat: () => config.appearance.coat,
+  getAppearance: () => config.appearance,
   getShowBones: () => showBones,
   onPickClip: (clipId, label) => {
     toggleSheet(false);
     triggerAction(cat, clipId);
     showToast(`回到舞台演練：${label}`);
   },
+});
+
+function syncTopBarWithConfig() {
+  document.querySelectorAll("[data-coat]").forEach((b) => {
+    const on = b.dataset.coat === config.appearance.coat;
+    b.classList.toggle("is-active", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
+  const isLaser = config.behaviour.pointerMode === "laser";
+  btnPointer.classList.toggle("is-active", isLaser);
+  btnPointer.setAttribute("aria-pressed", String(isLaser));
+  btnPointer.textContent = isLaser ? "光點游標" : "標準箭頭";
+}
+
+function applyConfig(nextCfg) {
+  config = normalizeConfig(nextCfg);
+  saveConfig(config);
+  cat.autoIdle = config.behaviour.autoIdle;
+  laserPointer.setOptions({
+    mode: config.behaviour.pointerMode,
+    color: config.behaviour.pointerColor,
+  });
+  syncTopBarWithConfig();
+  renderCustomWords();
+  studioPanel.sync();
+}
+
+const studioPanel = createStudioPanel(paneStudio, {
+  getConfig: () => config,
+  onChange: applyConfig,
+  onToast: showToast,
 });
 
 function insertIntoInput(text, start, end) {
@@ -159,15 +216,16 @@ function insertIntoInput(text, start, end) {
 }
 
 function renderCustomWords() {
+  const words = config.guard.customWords;
   customWordList.innerHTML = "";
-  if (customWords.length === 0) {
+  if (words.length === 0) {
     const empty = document.createElement("li");
     empty.className = "kc-chip-empty";
     empty.textContent = "目前未設定自訂敏感詞";
     customWordList.appendChild(empty);
     return;
   }
-  customWords.forEach((item, idx) => {
+  words.forEach((item, idx) => {
     const li = document.createElement("li");
     li.className = "kc-chip";
     const span = document.createElement("span");
@@ -177,9 +235,9 @@ function renderCustomWords() {
     del.setAttribute("aria-label", `移除 ${item.term}`);
     del.textContent = "×";
     del.addEventListener("click", () => {
-      customWords.splice(idx, 1);
-      saveCustomWords(customWords);
-      renderCustomWords();
+      const next = structuredClone(config);
+      next.guard.customWords.splice(idx, 1);
+      applyConfig(next);
     });
     li.append(span, del);
     customWordList.appendChild(li);
@@ -271,7 +329,7 @@ function renderInterceptBanner(scan) {
 
 function handleIncomingText(rawText, selStart = null, selEnd = null) {
   toggleSheet(false);
-  const scan = scanText(rawText, customWords);
+  const scan = scanText(rawText, config.guard.customWords);
   updateRulesLog(scan);
 
   if (scan.clean) {
@@ -318,7 +376,7 @@ function renderIntranetSnippets() {
 
 function runKbQuery(queryText, mode = "lookup") {
   toggleSheet(false);
-  const res = lookupCompanyKb(queryText);
+  const res = lookupCompanyKb(queryText, config.kb.customEntries);
   kbResult.innerHTML = "";
 
   const header = document.createElement("div");
@@ -449,6 +507,12 @@ stageFileMenu.querySelectorAll("[data-file-act]").forEach((btn) => {
     } else if (act === "yarn") {
       triggerAction(cat, "yarn");
       playFoley("boop");
+    } else if (act === "butterfly") {
+      triggerAction(cat, "butterfly");
+      playFoley("boop");
+    } else if (act === "box") {
+      triggerAction(cat, "box");
+      playFoley("boop");
     } else if (act === "roll") {
       triggerAction(cat, "roll");
       playFoley("purr");
@@ -522,7 +586,7 @@ document.querySelectorAll(".kc-tab").forEach((btn) => {
 aiInput.addEventListener("paste", (event) => {
   const text = event.clipboardData?.getData("text/plain") ?? "";
   if (!text) return;
-  const scan = scanText(text, customWords);
+  const scan = scanText(text, config.guard.customWords);
   if (!scan.clean) {
     event.preventDefault();
     handleIncomingText(text, aiInput.selectionStart, aiInput.selectionEnd);
@@ -569,10 +633,10 @@ customForm.addEventListener("submit", (event) => {
   const term = customWordInput.value.trim();
   if (term.length < 2) return;
   const alias = customAliasInput.value.trim().replace(/[^A-Za-z0-9_-]/g, "").toUpperCase() || "CUSTOM_TERM";
-  if (!customWords.some((item) => item.term.toLowerCase() === term.toLowerCase())) {
-    customWords.push({ term, alias });
-    saveCustomWords(customWords);
-    renderCustomWords();
+  if (!config.guard.customWords.some((item) => item.term.toLowerCase() === term.toLowerCase())) {
+    const next = structuredClone(config);
+    next.guard.customWords.push({ term, alias });
+    applyConfig(next);
   }
   customWordInput.value = "";
   customAliasInput.value = "";
@@ -588,13 +652,17 @@ btnRules.addEventListener("click", () => {
 
 document.querySelectorAll("[data-coat]").forEach((btn) => {
   btn.addEventListener("click", () => {
-    coatName = btn.dataset.coat;
-    document.querySelectorAll("[data-coat]").forEach((b) => {
-      const on = b === btn;
-      b.classList.toggle("is-active", on);
-      b.setAttribute("aria-pressed", String(on));
-    });
+    const next = structuredClone(config);
+    next.appearance.coat = btn.dataset.coat;
+    applyConfig(next);
   });
+});
+
+btnPointer.addEventListener("click", () => {
+  const next = structuredClone(config);
+  next.behaviour.pointerMode = next.behaviour.pointerMode === "laser" ? "arrow" : "laser";
+  applyConfig(next);
+  showToast(next.behaviour.pointerMode === "laser" ? "已切換為逗貓星標光點游標" : "已切回標準系統箭頭");
 });
 
 btnSheet.addEventListener("click", () => toggleSheet(!sheetOpen));
@@ -637,6 +705,10 @@ stageWrap.addEventListener("pointerdown", (e) => {
     stageWrap.classList.add("is-grabbing");
     return;
   }
+  if (interactBoxAt(cat, px, py)) {
+    playFoley("boop");
+    return;
+  }
   triggerAction(cat, px < cat.x ? "leftPaw" : "rightPaw");
   playFoley("swipe");
 });
@@ -659,12 +731,13 @@ document.querySelectorAll("[data-action]").forEach((btn) => {
       return;
     }
     triggerAction(cat, act);
-    if (act === "purrTurn") playFoley("purr");
-    else if (act === "yarn" || act === "leftPaw" || act === "rightPaw" || act === "bothPaws") playFoley("boop");
+    if (act === "purrTurn" || act === "loaf") playFoley("purr");
+    else if (["yarn", "butterfly", "box", "leftPaw", "rightPaw", "bothPaws", "startled"].includes(act)) playFoley("boop");
   });
 });
 
 syncCanvasSize();
+syncTopBarWithConfig();
 renderCustomWords();
 renderIntranetSnippets();
 window.addEventListener("resize", syncCanvasSize);
@@ -682,10 +755,10 @@ function frame(now) {
     const events = stepCat(cat, dt);
     for (const ev of events) {
       if (ev === "chomp") playFoley("chomp");
-      else if (ev === "purr") playFoley("purr");
-      else if (ev === "yarn-bat" || ev === "menu-poke") playFoley("boop");
+      else if (ev === "purr" || ev === "box-enter") playFoley("purr");
+      else if (ev === "yarn-bat" || ev === "menu-poke" || ev === "butterfly-bat") playFoley("boop");
     }
-    renderStage(ctx, cat, { coatName, showBones });
+    renderStage(ctx, cat, { appearance: config.appearance, showBones });
   }
 
   const label = CLIP_LABELS[cat.clip] || cat.clip.toUpperCase();

@@ -1,5 +1,5 @@
-// 宇宙貓貓（Cosmic KeyCat）17 組 60fps 3D 骨骼動作片段定義（純數學評估器，無 DOM 依賴）。
-// 黃金剪影比例：圓潤大頭＋飽滿微圓尖貓耳＋腹下留空短萌四肢＋梨形端坐身段＋自然翻肚打滾。
+// 宇宙貓貓（Cosmic KeyCat）22 組 60fps 3D 骨骼動作片段定義（純數學評估器，無 DOM 依賴）。
+// 黃金剪影比例：圓潤大頭＋飽滿微圓尖貓耳＋腹下留空短萌四肢＋梨形端坐身段＋生活感小劇場動作。
 // 座標系：+X 朝貓前方、+Y 朝下、+Z 朝貓右側；原點 (0,0,0) 為地面接觸中心。
 
 const TAU = Math.PI * 2;
@@ -11,15 +11,20 @@ export const CLIPS = [
   { id: "walk", label: "漫步", duration: 0.72, frames: 16 },
   { id: "run", label: "奔跑", duration: 0.44, frames: 12 },
   { id: "sit", label: "端坐", duration: 2.6, frames: 24 },
+  { id: "loaf", label: "吐司趴", duration: 3.4, frames: 32 },
+  { id: "wash", label: "舔爪洗臉", duration: 1.9, frames: 28 },
+  { id: "yawn", label: "打大哈欠", duration: 2.2, frames: 28 },
   { id: "stretch", label: "伸懶腰", duration: 1.8, frames: 24 },
   { id: "leftPaw", label: "左爪拍", duration: 0.65, frames: 14 },
   { id: "rightPaw", label: "右爪拍", duration: 0.65, frames: 14 },
   { id: "bothPaws", label: "雙爪拍", duration: 0.75, frames: 16 },
   { id: "purrTurn", label: "呼嚕轉圈", duration: 1.9, frames: 32 },
+  { id: "chaseTail", label: "追尾巴", duration: 1.35, frames: 24 },
   { id: "spinFall", label: "暈眩翻倒", duration: 2.4, frames: 36 },
   { id: "roll", label: "翻肚打滾", duration: 1.7, frames: 28 },
   { id: "sleep", label: "捲尾小睡", duration: 3.0, frames: 24 },
   { id: "meow", label: "喵叫互動", duration: 0.9, frames: 16 },
+  { id: "startled", label: "嚇一跳", duration: 0.95, frames: 18 },
   { id: "alarm", label: "炸毛警戒", duration: 0.7, frames: 14 },
   { id: "pounce", label: "飛撲攔截", duration: 0.55, frames: 12 },
   { id: "chomp", label: "咬碎金鑰", duration: 0.62, frames: 14 },
@@ -62,6 +67,7 @@ function baseStand(t) {
     bodyRoll: 0,
     airLift: 0,
     sitPlump: 0, // >0 時屁股略圓潤成討喜梨形坐姿
+    blush: false,
   };
 }
 
@@ -213,8 +219,129 @@ export function evaluateClip(clipId, u) {
     s.yawSpin = t * TAU;
     s.eyeMode = "happy";
     s.mouthMode = "smile";
+    s.blush = true;
     s.airLift = Math.abs(sin(t * TAU * 2)) * 3.0;
     return s;
+  }
+
+  if (clipId === "loaf") {
+    // 趴成圓鼓鼓貓咪吐司麵包：四肢全收進腹下，偶爾滿足瞇眼輕呼吸
+    const br = sin(t * TAU) * 0.9;
+    p.sitPlump = 1.35;
+    p.pelvis = { x: -11, y: -11.5 + br * 0.35, z: 0 };
+    p.spine = { x: -1, y: -14 + br * 0.5, z: 0 };
+    p.chest = { x: 9, y: -13.5 + br * 0.5, z: 0 };
+    p.neck = { x: 11.5, y: -19.5 + br * 0.45, z: 0 };
+    p.head = { x: 13.5, y: -25 + br * 0.5, z: sin(t * TAU * 0.5) * 0.8 };
+    p.earL = { x: 12.5, y: -48.5 + br * 0.5, z: -12 };
+    p.earR = { x: 12.5, y: -48.5 + br * 0.5, z: 12 };
+    p.shoulderFL = { x: 8, y: -9.5, z: -5 };
+    p.shoulderFR = { x: 8, y: -9.5, z: 5 };
+    p.pawFL = { x: 6.5, y: -2.4, z: -4.2 };
+    p.pawFR = { x: 6.5, y: -2.4, z: 4.2 };
+    p.hipBL = { x: -10, y: -9, z: -6.5 };
+    p.hipBR = { x: -10, y: -9, z: 6.5 };
+    p.pawBL = { x: -7, y: -2.4, z: -5.5 };
+    p.pawBR = { x: -7, y: -2.4, z: 5.5 };
+    p.tail = [
+      { x: -15, y: -9.5, z: 2 },
+      { x: -19, y: -6.5, z: 10.5 },
+      { x: -10, y: -4.5, z: 16.5 },
+      { x: 1, y: -4, z: 16 },
+      { x: 9.5, y: -4, z: 10.5 + sin(t * TAU) * 1.4 },
+    ];
+    p.eyeMode = t > 0.18 && t < 0.82 ? "happy" : "blink";
+    p.mouthMode = "smile";
+    p.blush = true;
+    return p;
+  }
+
+  if (clipId === "wash") {
+    // 坐姿抬起右前爪反覆沾臉畫圓洗臉
+    const s = evaluateClip("idle", t);
+    const rub = sin(t * TAU * 2);
+    const lift = 0.5 - 0.5 * cos(t * TAU);
+    s.head.y += 2.2 * lift;
+    s.head.z += 2.8 * lift + rub * 1.2;
+    s.earL.y += 2.2 * lift;
+    s.earR.y += 2.2 * lift;
+    s.pawFR = {
+      x: 13 + lift * 6.5 + rub * 2.2,
+      y: -14 - lift * 16.5 + cos(t * TAU * 2) * 3.2,
+      z: 6.5 - lift * 2.5,
+    };
+    s.eyeMode = "happy";
+    s.mouthMode = "smile";
+    s.blush = true;
+    return s;
+  }
+
+  if (clipId === "yawn") {
+    // 端坐仰頭打大哈欠，雙耳微向外壓平
+    const s = evaluateClip("idle", t);
+    const curve = t > 0.15 && t < 0.8 ? sin(((t - 0.15) / 0.65) * Math.PI) : 0;
+    s.chest.y -= curve * 2.5;
+    s.head.y -= curve * 4.2;
+    s.head.x -= curve * 1.6;
+    s.earL = { x: 6.5 - curve * 2, y: -57 + curve * 5.5, z: -12 - curve * 5 };
+    s.earR = { x: 6.5 - curve * 2, y: -57 + curve * 5.5, z: 12 + curve * 5 };
+    s.pawFL.x += curve * 4.5;
+    s.pawFR.x += curve * 4.5;
+    s.eyeMode = curve > 0.25 ? "happy" : t > 0.86 ? "blink" : "normal";
+    s.mouthMode = curve > 0.2 ? "yawn" : "closed";
+    s.jawOpen = curve * 0.82;
+    return s;
+  }
+
+  if (clipId === "chaseTail") {
+    // 開心原地打轉追自己的尾巴
+    const a = t * TAU * 2;
+    p.yawSpin = t * TAU * 2;
+    p.airLift = Math.abs(sin(a * 2)) * 4.8;
+    p.head = { x: 13.5, y: -30.5, z: 6.5 };
+    p.earL = { x: 12, y: -53.5, z: -5 };
+    p.earR = { x: 13, y: -53.5, z: 18 };
+    p.pawFL = { x: 12 + sin(a) * 8, y: -3.5 - Math.max(0, cos(a)) * 6, z: -5.5 };
+    p.pawFR = { x: 12 - sin(a) * 8, y: -3.5 - Math.max(0, -cos(a)) * 6, z: 6.5 };
+    p.pawBL = { x: -13 - sin(a) * 7, y: -3.5, z: -6 };
+    p.pawBR = { x: -13 + sin(a) * 7, y: -3.5, z: 6 };
+    p.tail = [
+      { x: -16, y: -17, z: 4 },
+      { x: -19, y: -20, z: 15 },
+      { x: -12, y: -26, z: 24 + sin(a) * 3 },
+      { x: -2, y: -32, z: 25 + cos(a) * 3 },
+      { x: 6, y: -34, z: 20 + sin(a) * 4 },
+    ];
+    p.eyeMode = "wide";
+    p.mouthMode = "smile";
+    return p;
+  }
+
+  if (clipId === "startled") {
+    // 嚇一跳高高彈起、拱背炸尾＋驚訝大眼
+    const hop = sin(t * Math.PI);
+    p.airLift = hop * 34;
+    p.pelvis = { x: -11, y: -19.5, z: 0 };
+    p.spine = { x: -1, y: -29 - hop * 3, z: 0 };
+    p.chest = { x: 9.5, y: -20.5, z: 0 };
+    p.head = { x: 14.5, y: -32.5 - hop * 2, z: 0 };
+    p.earL = { x: 12.5, y: -49, z: -21 };
+    p.earR = { x: 12.5, y: -49, z: 21 };
+    p.pawFL = { x: 13, y: -6 + hop * 5, z: -9.5 };
+    p.pawFR = { x: 13, y: -6 + hop * 5, z: 9.5 };
+    p.pawBL = { x: -14, y: -5 + hop * 5, z: -9.5 };
+    p.pawBR = { x: -14, y: -5 + hop * 5, z: 9.5 };
+    p.tail = [
+      { x: -15, y: -21, z: 1 },
+      { x: -21, y: -32, z: 4 },
+      { x: -24, y: -45, z: 6 },
+      { x: -23, y: -56, z: 5 },
+      { x: -20, y: -64, z: 4 },
+    ];
+    p.tailPuff = 1;
+    p.eyeMode = "wide";
+    p.mouthMode = "gasp";
+    return p;
   }
 
   if (clipId === "spinFall") {
@@ -265,6 +392,7 @@ export function evaluateClip(clipId, u) {
     ];
     p.eyeMode = "happy";
     p.mouthMode = "smile";
+    p.blush = true;
     return p;
   }
 

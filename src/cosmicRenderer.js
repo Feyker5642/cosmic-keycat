@@ -1,69 +1,12 @@
-// 宇宙貓貓（Cosmic KeyCat）雙層「銳利純白刀模貼紙描邊」Canvas 2D 著色器。
-// 秘訣：3 層離屏畫布（融合剪影 → 實心純白刀模層 → 單次乾淨外陰影），加上飽滿微圓尖貓耳、
-// 腹下留空短萌貓爪、真實頭部法線對齊土星環（任何翻滾／歪頭絕不切臉）、精緻小貓嘴與分色 18 骨透視。
+// 宇宙貓貓（Cosmic KeyCat）雙層「銳利純白刀模貼紙描邊」＋雙層物理接觸柔影 Canvas 2D 著色器。
+// 秘訣：3 層離屏畫布（2 階賽璐珞融合剪影 → 實心純白刀模層 → 單次乾淨外陰影），支援自訂配色、
+// 耳型、配件（土星環／領結／眼鏡）、呆萌 •‿• 豆豆眼模式、雙層物理柔影、星塵蝴蝶與前後分層紙箱。
 
 import { CLIP_MAP } from "./cosmicClips.js";
+import { BUILTIN_COATS, resolveCoat } from "./keycatConfig.js";
 import { projectPose } from "./cosmicRig.js";
 
-export const COATS = {
-  cosmic: {
-    name: "宇宙黑貓",
-    fur: "#0E121F",
-    furRim: "#263666",
-    furRimEnd: "rgba(38, 54, 102, 0)",
-    innerStroke: null,
-    starMain: "#FFD84D",
-    starAlt: "#8CB9FF",
-    eyeStroke: "#FFD84D",
-    eyeFill: "#0E121F",
-    eyeGlow: "rgba(255, 216, 77, 0.45)",
-    eyeSolid: "#FFD84D",
-    pupil: "#0E121F",
-    mouthFill: "#FF7892",
-    mouthDark: "#7A1C38",
-    halo: "#0B4DFF",
-    haloBack: "rgba(11, 77, 255, 0.42)",
-    haloStar: "#FFF038",
-  },
-  cobalt: {
-    name: "鈷藍星貓",
-    fur: "#0B4DFF",
-    furRim: "#5A92FF",
-    furRimEnd: "rgba(90, 146, 255, 0)",
-    innerStroke: null,
-    starMain: "#FFF038",
-    starAlt: "#FFFFFF",
-    eyeStroke: "#FFFFFF",
-    eyeFill: "#091840",
-    eyeGlow: "rgba(255, 255, 255, 0.48)",
-    eyeSolid: "#FFFFFF",
-    pupil: "#091840",
-    mouthFill: "#FFE36E",
-    mouthDark: "#14265C",
-    halo: "#FFF038",
-    haloBack: "rgba(255, 240, 56, 0.48)",
-    haloStar: "#091840",
-  },
-  nebula: {
-    name: "銀河奶油",
-    fur: "#FFFDF7",
-    furRim: "#FFFFFF",
-    furRimEnd: "rgba(255, 253, 247, 0)",
-    innerStroke: "#1C2947",
-    starMain: "#0B4DFF",
-    starAlt: "#F5B82E",
-    eyeStroke: "#0F1B38",
-    eyeFill: "#0F1B38",
-    eyeGlow: "rgba(11, 77, 255, 0.2)",
-    eyeSolid: "#0F1B38",
-    pupil: "#FFFFFF",
-    mouthFill: "#FF7892",
-    mouthDark: "#6E1D34",
-    halo: "#0B4DFF",
-    haloBack: "rgba(11, 77, 255, 0.35)",
-    haloStar: "#FFF038",
-  },
-};
+export const COATS = BUILTIN_COATS;
 
 let silCanvas = null;
 let silCtx = null;
@@ -112,18 +55,22 @@ function capsule(ctx, a, b, rA, rB, color) {
   ctx.fill();
 }
 
-// 飽滿幼貓三角形尖耳：耳根自然寬融進圓頭、外側微弧飽滿、耳尖帶可愛微圓弧（絕非尖針狗耳）
-function drawPlushCatEar(ctx, head, earTip, scale, color) {
+// 飽滿幼貓三角形尖耳：支援經典 / 圓潤 / 尖長三種耳型，並於正面朝向繪製柔和內耳細節。
+function drawPlushCatEar(ctx, head, earTip, scale, color, earStyle = "classic", innerColor = null) {
   const dx = earTip.x - head.x;
   const dy = earTip.y - head.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const ux = dx / len;
-  const uy = dy / len;
+  const rawLen = Math.hypot(dx, dy) || 1;
+  const lenScale = earStyle === "plump" ? 0.84 : earStyle === "tall" ? 1.18 : 1;
+  const len = rawLen * lenScale;
+  const ux = dx / rawLen;
+  const uy = dy / rawLen;
   const px = -uy;
   const py = ux;
+  const tipX = head.x + ux * len;
+  const tipY = head.y + uy * len;
   const baseDist = 5.5 * scale;
-  const halfW = 10.8 * scale;
-  const tipR = 2.5 * scale;
+  const halfW = (earStyle === "plump" ? 11.8 : earStyle === "tall" ? 9.6 : 10.8) * scale;
+  const tipR = (earStyle === "plump" ? 4.4 : earStyle === "tall" ? 1.8 : 2.5) * scale;
   const bx = head.x + ux * baseDist;
   const by = head.y + uy * baseDist;
 
@@ -131,20 +78,32 @@ function drawPlushCatEar(ctx, head, earTip, scale, color) {
   ctx.beginPath();
   ctx.moveTo(bx + px * halfW, by + py * halfW);
   ctx.quadraticCurveTo(
-    bx + ux * len * 0.58 + px * 6.0 * scale,
-    by + uy * len * 0.58 + py * 6.0 * scale,
-    earTip.x + px * tipR,
-    earTip.y + py * tipR,
+    bx + ux * len * 0.58 + px * (earStyle === "plump" ? 7.6 : 6.0) * scale,
+    by + uy * len * 0.58 + py * (earStyle === "plump" ? 7.6 : 6.0) * scale,
+    tipX + px * tipR,
+    tipY + py * tipR,
   );
-  ctx.quadraticCurveTo(earTip.x + ux * 1.9 * scale, earTip.y + uy * 1.9 * scale, earTip.x - px * tipR, earTip.y - py * tipR);
+  ctx.quadraticCurveTo(tipX + ux * 1.9 * scale, tipY + uy * 1.9 * scale, tipX - px * tipR, tipY - py * tipR);
   ctx.quadraticCurveTo(
-    bx + ux * len * 0.58 - px * 6.0 * scale,
-    by + uy * len * 0.58 - py * 6.0 * scale,
+    bx + ux * len * 0.58 - px * (earStyle === "plump" ? 7.6 : 6.0) * scale,
+    by + uy * len * 0.58 - py * (earStyle === "plump" ? 7.6 : 6.0) * scale,
     bx - px * halfW,
     by - py * halfW,
   );
   ctx.closePath();
   ctx.fill();
+
+  if (innerColor) {
+    const iStart = baseDist + len * 0.2;
+    const iTip = baseDist + len * 0.68;
+    const iW = halfW * 0.44;
+    ctx.fillStyle = innerColor;
+    ctx.beginPath();
+    ctx.moveTo(head.x + ux * iStart + px * iW, head.y + uy * iStart + py * iW);
+    ctx.quadraticCurveTo(head.x + ux * iTip, head.y + uy * iTip, head.x + ux * iStart - px * iW, head.y + uy * iStart - py * iW);
+    ctx.closePath();
+    ctx.fill();
+  }
 }
 
 function drawTailRibbon(ctx, pts, scale, puff, color) {
@@ -249,8 +208,83 @@ function drawCatW(ctx, width, height, strokeColor, lineW) {
   ctx.stroke();
 }
 
-export function drawCosmicCat(ctx, proj, { coatName = "cosmic", showBones = false, time = 0, lookAngle = null } = {}) {
-  const coat = COATS[coatName] ?? COATS.cosmic;
+// 雙層物理接觸柔影：依實際投影寬度自動隨橫走／端坐變形，貼地深核＋外緣羽化漸層，離地自然變淡擴散。
+function drawGroundShadow(ctx, proj, ox, oy) {
+  const s = proj.scale;
+  const groundY = oy + proj.lift * s;
+  const xs = [proj.pelvis.x, proj.chest.x, proj.pawFL.x, proj.pawFR.x, proj.pawBL.x, proj.pawBR.x];
+  const spanX = Math.max(...xs) - Math.min(...xs);
+  const footCenterX = (Math.min(...xs) + Math.max(...xs)) * 0.5;
+  const liftNorm = Math.min(1, Math.max(0, proj.lift / 68));
+  const airFactor = Math.max(0.32, 1 - liftNorm * 0.62);
+  const contactFactor = Math.max(0, 1 - proj.lift / 22);
+  const baseRx = Math.max(25 * s, spanX * 0.58 + 14 * s);
+  const rx = baseRx * (0.94 + liftNorm * 0.22);
+  const ry = (7.6 + (proj.pose.sitPlump || 0) * 1.5) * s * (0.95 + liftNorm * 0.14);
+  const sx = footCenterX + 2.4 * s;
+  const sy = groundY + 1.4 * s;
+
+  ctx.save();
+  ctx.translate(sx, sy);
+  ctx.scale(1, ry / rx);
+  const penumbra = ctx.createRadialGradient(0, 0, rx * 0.12, 0, 0, rx * 1.18);
+  penumbra.addColorStop(0, `rgba(12, 24, 56, ${(0.22 * airFactor).toFixed(3)})`);
+  penumbra.addColorStop(0.55, `rgba(15, 27, 56, ${(0.1 * airFactor).toFixed(3)})`);
+  penumbra.addColorStop(1, "rgba(15, 27, 56, 0)");
+  ctx.fillStyle = penumbra;
+  ctx.beginPath();
+  ctx.arc(0, 0, rx * 1.18, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (contactFactor > 0.04) {
+    const umbra = ctx.createRadialGradient(-1.5 * s, 0, 0, -1.5 * s, 0, rx * 0.66);
+    umbra.addColorStop(0, `rgba(10, 20, 48, ${(0.26 * contactFactor).toFixed(3)})`);
+    umbra.addColorStop(1, "rgba(10, 20, 48, 0)");
+    ctx.fillStyle = umbra;
+    ctx.beginPath();
+    ctx.arc(-1.5 * s, 0, rx * 0.66, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawBowTie(ctx, proj, coat) {
+  const s = proj.scale;
+  const frontAmt = Math.sin(proj.yaw);
+  if (frontAmt < 0.08) return;
+  const bx = proj.chest.x * 0.55 + proj.neck.x * 0.45;
+  const by = proj.chest.y * 0.52 + proj.neck.y * 0.48 + 4.5 * s;
+  const w = 8.5 * s * Math.min(1, frontAmt * 1.2 + 0.35);
+  const h = 4.6 * s;
+  ctx.save();
+  ctx.translate(bx, by);
+  ctx.fillStyle = coat.halo === "#FFF038" ? "#FFF038" : "#0B4DFF";
+  ctx.strokeStyle = "#FFFFFF";
+  ctx.lineWidth = 1.4 * s;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(-w, -h);
+  ctx.lineTo(-w, h);
+  ctx.closePath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(w, -h);
+  ctx.lineTo(w, h);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#FFF038";
+  ctx.beginPath();
+  ctx.arc(0, 0, 2.4 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawCosmicCat(ctx, proj, { coatName = "cosmic", appearance = null, showBones = false, time = 0, lookAngle = null } = {}) {
+  const coat = appearance ? resolveCoat(appearance) : resolveCoat(coatName);
+  const effectiveCoatId = appearance?.coat ?? coatName;
+  const faceStyle = appearance?.faceStyle ?? "star";
+  const accessory = appearance?.accessory ?? "halo";
+  const earStyle = appearance?.earStyle ?? "classic";
   const s = proj.scale;
   const off = ensureOffscreen(320);
   if (!off) return;
@@ -304,8 +338,9 @@ export function drawCosmicCat(ctx, proj, { coatName = "cosmic", showBones = fals
     {
       z: L.head.depth + 2,
       draw: () => {
-        drawPlushCatEar(sctx, L.head, L.earL, s, coat.fur);
-        drawPlushCatEar(sctx, L.head, L.earR, s, coat.fur);
+        const showInnerEar = Math.sin(proj.yaw) > -0.1;
+        drawPlushCatEar(sctx, L.head, L.earL, s, coat.fur, earStyle, showInnerEar ? coat.earInner : null);
+        drawPlushCatEar(sctx, L.head, L.earR, s, coat.fur, earStyle, showInnerEar ? coat.earInner : null);
         sctx.fillStyle = coat.fur;
         sctx.save();
         sctx.translate(L.head.x, L.head.y);
@@ -324,14 +359,23 @@ export function drawCosmicCat(ctx, proj, { coatName = "cosmic", showBones = fals
     carveSideMouth(sctx, L.head, headFrame.rollAngle, facingDir, jawOpen, s);
   }
 
-  // 宇宙星塵微光層（使用同色透明端點，徹底避免淺色毛發灰！）
+  // 2 階賽璐珞體積光影（左上柔亮面＋下腹立體壓暗＋星塵點綴）
   sctx.save();
   sctx.globalCompositeOperation = "source-atop";
-  const rimGrad = sctx.createRadialGradient(L.head.x - 4 * s, L.head.y - 12 * s, 3, L.chest.x, L.chest.y, 60 * s);
+  const rimGrad = sctx.createRadialGradient(L.head.x - 5 * s, L.head.y - 13 * s, 3, L.chest.x, L.chest.y, 58 * s);
   rimGrad.addColorStop(0, coat.furRim);
   rimGrad.addColorStop(1, coat.furRimEnd);
   sctx.fillStyle = rimGrad;
   sctx.fillRect(0, 0, size, size);
+
+  if (coat.furShade) {
+    const shadeGrad = sctx.createLinearGradient(0, L.spine.y - 2 * s, 0, cy + 8 * s);
+    shadeGrad.addColorStop(0, "rgba(0, 0, 0, 0)");
+    shadeGrad.addColorStop(0.62, "rgba(0, 0, 0, 0)");
+    shadeGrad.addColorStop(1, coat.furShade);
+    sctx.fillStyle = shadeGrad;
+    sctx.fillRect(0, 0, size, size);
+  }
 
   const stars = [
     [L.pelvis.x - 3 * s, L.pelvis.y - 2 * s, 2.8, 0.4, coat.starMain],
@@ -363,26 +407,21 @@ export function drawCosmicCat(ctx, proj, { coatName = "cosmic", showBones = fals
   const drawX = ox - cx;
   const drawY = oy - cy;
 
-  // 地面接觸橢圓陰影
-  const groundY = oy + proj.lift * s;
-  const airFactor = Math.max(0.42, 1 - proj.lift / 92);
-  ctx.save();
-  ctx.fillStyle = `rgba(15, 27, 56, ${0.14 * airFactor})`;
-  ctx.beginPath();
-  ctx.ellipse(ox, groundY + 1, 31 * s * airFactor, 7.2 * s * airFactor, 0, 0, Math.PI * 2);
-  ctx.fill();
+  drawGroundShadow(ctx, proj, ox, oy);
 
-  // 沿著真實「頭頂法線」浮於雙耳之上的土星環（任何翻滾／歪頭都絕不橫切過臉！）
+  // 沿著真實「頭頂法線」浮於雙耳之上的土星環（可依配件設定開關）
   const haloOffset = headFrame.earDist + 8.5 * s + Math.sin(time * 3.1) * 1.3 * s;
   const haloX = proj.head.x + headFrame.upX * haloOffset;
   const haloY = proj.head.y + headFrame.upY * haloOffset;
-  drawHaloArc(ctx, haloX, haloY, headFrame.rollAngle, s, time, coat, false);
+  if (accessory === "halo") {
+    drawHaloArc(ctx, haloX, haloY, headFrame.rollAngle, s, time, coat, false);
+  }
 
   // --- Pass 3：單次繪製純白貼紙＋乾淨薄外陰影 ---
   ctx.save();
-  ctx.shadowColor = "rgba(15, 27, 56, 0.16)";
-  ctx.shadowBlur = 7;
-  ctx.shadowOffsetY = 2.5;
+  ctx.shadowColor = "rgba(15, 27, 56, 0.18)";
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 3;
   ctx.drawImage(stc, drawX, drawY);
   ctx.restore();
 
@@ -395,7 +434,7 @@ export function drawCosmicCat(ctx, proj, { coatName = "cosmic", showBones = fals
     mctx.globalCompositeOperation = "source-over";
     for (let i = 0; i < 8; i += 1) {
       const ang = (Math.PI * 2 * i) / 8;
-      ctx.drawImage(mc, drawX + Math.cos(ang) * 1.3, drawY + Math.sin(ang) * 1.3);
+      ctx.drawImage(mc, drawX + Math.cos(ang) * 1.35, drawY + Math.sin(ang) * 1.35);
     }
   }
 
@@ -431,6 +470,7 @@ export function drawCosmicCat(ctx, proj, { coatName = "cosmic", showBones = fals
     if (!visible) return;
     const vis = Math.min(1, Math.max(0.38, (ep.depth - proj.head.depth + 2.5) / 14));
     const em = proj.pose.eyeMode;
+    const wearsGlasses = em === "glasses" || accessory === "glasses";
     const isSurprised = em === "wide" || em === "fierce";
     const rx = (isSurprised ? 4.6 : 3.9) * s * vis;
     const ry = (isSurprised ? 5.5 : 5.0) * s;
@@ -438,6 +478,33 @@ export function drawCosmicCat(ctx, proj, { coatName = "cosmic", showBones = fals
     ctx.save();
     ctx.translate(ep.x, ep.y);
     ctx.rotate(faceRoll);
+
+    // 呆萌 •‿• 豆豆眼反差萌模式（保留所有動作與轉向，表情永遠極簡圓點！）
+    if (faceStyle === "ditto") {
+      if (em === "sleep" || em === "blink") {
+        ctx.strokeStyle = coat.eyeStroke;
+        ctx.lineWidth = 1.65 * s;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-2.4 * s * vis, 0);
+        ctx.lineTo(2.4 * s * vis, 0);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = coat.eyeSolid;
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.05 * s * Math.max(0.65, vis), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (wearsGlasses) {
+        ctx.strokeStyle = effectiveCoatId === "cobalt" ? "#FFF038" : "#38BDF8";
+        ctx.lineWidth = 1.75 * s;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 5.2 * s * vis, 5.0 * s, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
 
     if (em === "blink" || em === "sleep") {
       ctx.strokeStyle = coat.eyeStroke;
@@ -479,7 +546,6 @@ export function drawCosmicCat(ctx, proj, { coatName = "cosmic", showBones = fals
     const ly = lookAngle !== null ? Math.sin(lookAngle - faceRoll) * 1.0 * s : 0;
 
     if (isSurprised) {
-      // 驚訝放大亮金實心大眼：比平時更圓大（4.6×5.5）＋聚焦小圓驚訝瞳孔＋雙重亮白星光高光，與平常大眼比例完美呼應！
       ctx.save();
       ctx.shadowColor = coat.eyeGlow;
       ctx.shadowBlur = 4.5 * s;
@@ -489,13 +555,11 @@ export function drawCosmicCat(ctx, proj, { coatName = "cosmic", showBones = fals
       ctx.fill();
       ctx.restore();
 
-      // 略縮聚焦的驚訝圓瞳（留出大片亮金虹膜，一眼讀出「驚訝鎖定！」）
       ctx.fillStyle = coat.pupil;
       ctx.beginPath();
       ctx.ellipse(lx * 0.45 + 0.4 * s * vis, ly * 0.45, 1.55 * s * vis, 2.25 * s, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 雙重亮白眼神光（大高光＋小點星光，靈動飽滿不空洞）
       ctx.fillStyle = "#FFFFFF";
       ctx.beginPath();
       ctx.arc(lx * 0.3 - 0.75 * s * vis, ly * 0.3 - 1.75 * s, 1.2 * s, 0, Math.PI * 2);
@@ -503,7 +567,7 @@ export function drawCosmicCat(ctx, proj, { coatName = "cosmic", showBones = fals
       ctx.beginPath();
       ctx.arc(lx * 0.3 + 0.85 * s * vis, ly * 0.3 + 1.5 * s, 0.55 * s, 0, Math.PI * 2);
       ctx.fill();
-    } else if (coatName === "nebula") {
+    } else if (coat.eyeFill === coat.eyeSolid) {
       ctx.fillStyle = coat.eyeSolid;
       ctx.beginPath();
       ctx.ellipse(0, 0, rx * 0.92, ry * 0.92, 0, 0, Math.PI * 2);
@@ -531,8 +595,8 @@ export function drawCosmicCat(ctx, proj, { coatName = "cosmic", showBones = fals
       ctx.fill();
     }
 
-    if (em === "glasses") {
-      ctx.strokeStyle = coatName === "cobalt" ? "#FFF038" : "#38BDF8";
+    if (wearsGlasses) {
+      ctx.strokeStyle = effectiveCoatId === "cobalt" ? "#FFF038" : "#38BDF8";
       ctx.lineWidth = 1.9 * s;
       ctx.beginPath();
       ctx.ellipse(0, 0, rx + 2.4 * s * vis, ry + 1.8 * s, 0, 0, Math.PI * 2);
@@ -544,8 +608,28 @@ export function drawCosmicCat(ctx, proj, { coatName = "cosmic", showBones = fals
   drawEye(eyeLP, eyeLVis);
   drawEye(eyeRP, eyeRVis);
 
-  if (proj.pose.eyeMode === "glasses" && eyeLVis && eyeRVis) {
-    ctx.strokeStyle = coatName === "cobalt" ? "#FFF038" : "#38BDF8";
+  // 可愛腮紅微光（滿足、洗臉、吐司趴、打滾時浮現）
+  if (proj.pose.blush && coat.blush && eyeLVis && eyeRVis) {
+    const downX = -Math.sin(faceRoll);
+    const downY = Math.cos(faceRoll);
+    const rightX = Math.cos(faceRoll);
+    const rightY = Math.sin(faceRoll);
+    ctx.save();
+    ctx.fillStyle = coat.blush;
+    for (const [ep, dir] of [[eyeLP, -1], [eyeRP, 1]]) {
+      ctx.save();
+      ctx.translate(ep.x + rightX * dir * 3.8 * s + downX * 3.6 * s, ep.y + rightY * dir * 3.8 * s + downY * 3.6 * s);
+      ctx.rotate(faceRoll);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 3.0 * s, 1.65 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  if ((proj.pose.eyeMode === "glasses" || accessory === "glasses") && eyeLVis && eyeRVis) {
+    ctx.strokeStyle = effectiveCoatId === "cobalt" ? "#FFF038" : "#38BDF8";
     ctx.lineWidth = 1.8 * s;
     ctx.beginPath();
     ctx.moveTo((eyeLP.x + eyeRP.x) * 0.5 - 2 * s, (eyeLP.y + eyeRP.y) * 0.5);
@@ -571,8 +655,9 @@ export function drawCosmicCat(ctx, proj, { coatName = "cosmic", showBones = fals
     ctx.restore();
   }
 
-  // --- 正面／3/4 精緻「w」小貓嘴（側面去背張嘴已接手時不再疊畫臉頰圓洞！） ---
-  if (!useSideCarvedMouth && mouthP.depth >= proj.head.depth + 0.8 && proj.pose.mouthMode !== "closed") {
+  // --- 正面／3/4 精緻「w」小貓嘴（或呆萌 •‿• 微笑／打哈欠） ---
+  const showDittoMouth = faceStyle === "ditto" && !useSideCarvedMouth && mouthP.depth >= proj.head.depth + 0.5;
+  if (showDittoMouth || (!useSideCarvedMouth && mouthP.depth >= proj.head.depth + 0.8 && proj.pose.mouthMode !== "closed")) {
     const mm = proj.pose.mouthMode;
     const mVis = Math.min(1, Math.max(0.38, (mouthP.depth - proj.head.depth + 1.5) / 14));
     let mx = mouthP.x;
@@ -591,7 +676,24 @@ export function drawCosmicCat(ctx, proj, { coatName = "cosmic", showBones = fals
     ctx.translate(mx, my);
     ctx.rotate(faceRoll);
 
-    if (mm === "meow") {
+    if (showDittoMouth) {
+      ctx.strokeStyle = coat.eyeStroke;
+      ctx.lineWidth = 1.55 * s;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-4.6 * s * mVis, -0.5 * s);
+      ctx.quadraticCurveTo(0, 2.7 * s, 4.6 * s * mVis, -0.5 * s);
+      ctx.stroke();
+    } else if (mm === "yawn") {
+      ctx.fillStyle = coat.mouthDark;
+      ctx.beginPath();
+      ctx.ellipse(0, 1.8 * s, 3.2 * s * mVis, 4.0 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = coat.mouthFill;
+      ctx.beginPath();
+      ctx.ellipse(0, 3.1 * s, 1.9 * s * mVis, 1.5 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (mm === "meow") {
       // 上方俐落金色「w」貓嘴＋下方微張可愛粉嫩小舌頭
       ctx.fillStyle = coat.mouthDark;
       ctx.beginPath();
@@ -634,7 +736,11 @@ export function drawCosmicCat(ctx, proj, { coatName = "cosmic", showBones = fals
     ctx.restore();
   }
 
-  drawHaloArc(ctx, haloX, haloY, headFrame.rollAngle, s, time, coat, true);
+  if (accessory === "halo") {
+    drawHaloArc(ctx, haloX, haloY, headFrame.rollAngle, s, time, coat, true);
+  } else if (accessory === "bow") {
+    drawBowTie(ctx, proj, coat);
+  }
 
   // --- Show bones：分色 18 骨 3D→2D 即時投影透視 ---
   if (showBones) {
@@ -732,10 +838,140 @@ function drawTokenChip(ctx, chip) {
   ctx.restore();
 }
 
-export function renderStage(ctx, cat, { coatName = "cosmic", showBones = false } = {}) {
+function drawButterfly(ctx, bfly, time) {
+  if (!bfly) return;
+  const height = Math.max(8, bfly.groundY - bfly.y);
+  const shadowScale = Math.max(0.38, 1 - height / 190);
+
+  // 地面高度投影柔影（高度越高越淡越小，立體呈現懸空感）
+  ctx.save();
+  ctx.translate(bfly.x, bfly.groundY + 2);
+  ctx.scale(1, 0.36);
+  const sh = ctx.createRadialGradient(0, 0, 1, 0, 0, 15 * shadowScale);
+  sh.addColorStop(0, `rgba(11, 77, 255, ${(0.22 * shadowScale).toFixed(3)})`);
+  sh.addColorStop(1, "rgba(11, 77, 255, 0)");
+  ctx.fillStyle = sh;
+  ctx.beginPath();
+  ctx.arc(0, 0, 15 * shadowScale, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  const flap = Math.abs(Math.sin(time * 16));
+  const wingW = 7 + flap * 8;
+  ctx.save();
+  ctx.translate(bfly.x, bfly.y);
+  ctx.rotate(Math.sin(time * 4.2) * 0.2);
+
+  for (const dir of [-1, 1]) {
+    ctx.save();
+    ctx.scale(dir, 1);
+    ctx.fillStyle = "rgba(11, 77, 255, 0.82)";
+    ctx.strokeStyle = "#FFFFFF";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(wingW * 0.58, -3.5, wingW * 0.62, 6.4, -0.32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#FFF038";
+    ctx.beginPath();
+    ctx.ellipse(wingW * 0.45, 3.2, wingW * 0.42, 4.2, 0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.fillStyle = "#0F1B38";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 2.2, 5.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawBoxBack(ctx, box) {
+  if (!box) return;
+  const x = box.x - box.w * 0.5;
+  const y = box.y - box.h;
+  ctx.save();
+  // 紙箱貼地柔影
+  ctx.save();
+  ctx.translate(box.x + 3, box.y + 3);
+  ctx.scale(1, 0.24);
+  const sh = ctx.createRadialGradient(0, 0, 8, 0, 0, box.w * 0.68);
+  sh.addColorStop(0, "rgba(15, 27, 56, 0.24)");
+  sh.addColorStop(1, "rgba(15, 27, 56, 0)");
+  ctx.fillStyle = sh;
+  ctx.beginPath();
+  ctx.arc(0, 0, box.w * 0.68, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 紙箱內腔與後翻蓋
+  ctx.fillStyle = "#B98A54";
+  ctx.strokeStyle = "#FFFFFF";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.roundRect(x, y, box.w, box.h, 6);
+  ctx.stroke();
+  ctx.fill();
+  ctx.fillStyle = "#8C6234";
+  ctx.fillRect(x + 4, y + 3, box.w - 8, 20);
+  ctx.restore();
+}
+
+function drawBoxFront(ctx, box) {
+  if (!box) return;
+  const x = box.x - box.w * 0.5;
+  const y = box.y - box.h * 0.64;
+  const fh = box.h * 0.64;
+  ctx.save();
+  // 紙箱前壁（蓋住貓咪下半身，只留圓頭與雙耳探出紙箱緣！）
+  ctx.fillStyle = "#DFB37C";
+  ctx.strokeStyle = "#FFFFFF";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect(x - 1, y, box.w + 2, fh + 1, [4, 4, 6, 6]);
+  ctx.stroke();
+  ctx.fill();
+
+  ctx.strokeStyle = "#5B3B1A";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.roundRect(x, y, box.w, fh, [3, 3, 5, 5]);
+  ctx.stroke();
+
+  // 紙箱左右外翻耳翼
+  ctx.fillStyle = "#E8C392";
+  ctx.beginPath();
+  ctx.moveTo(x, y + 1);
+  ctx.lineTo(x - 11, y + 12);
+  ctx.lineTo(x - 6, y + 18);
+  ctx.lineTo(x, y + 8);
+  ctx.closePath();
+  ctx.moveTo(x + box.w, y + 1);
+  ctx.lineTo(x + box.w + 11, y + 12);
+  ctx.lineTo(x + box.w + 6, y + 18);
+  ctx.lineTo(x + box.w, y + 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 封箱膠帶與宇宙印記
+  ctx.fillStyle = "#FFF038";
+  ctx.fillRect(box.x - 18, y + 1, 36, 7);
+  ctx.fillStyle = "#0B4DFF";
+  ctx.font = "800 9.5px ui-monospace, Consolas, monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("KEYCAT · 0B", box.x, y + fh * 0.58);
+  ctx.restore();
+}
+
+export function renderStage(ctx, cat, { coatName = "cosmic", appearance = null, showBones = false } = {}) {
   const clipMeta = CLIP_MAP[cat.clip] || CLIP_MAP.idle;
   const u = (cat.clipTime / clipMeta.duration) % 1;
-  const proj = projectPose(cat.clip, u, cat.yaw, cat.x, cat.y, 1.54, cat.sx, cat.sy, cat.extraAirY);
+  const userScale = appearance?.scale ?? 1;
+  const proj = projectPose(cat.clip, u, cat.yaw, cat.x, cat.y, 1.54 * userScale, cat.sx, cat.sy, cat.extraAirY);
 
   ctx.clearRect(0, 0, cat.w, cat.h);
   ctx.save();
@@ -744,15 +980,34 @@ export function renderStage(ctx, cat, { coatName = "cosmic", showBones = false }
     ctx.translate((Math.random() - 0.5) * amp, (Math.random() - 0.5) * amp);
   }
 
-  ctx.fillStyle = "rgba(255, 240, 56, 0.28)";
+  // 柔和舞台底盤聚光燈（羽化邊緣不生硬）
+  ctx.save();
+  ctx.translate(cat.w * 0.5, cat.h * 0.66);
+  const spotRx = Math.min(220, cat.w * 0.34);
+  ctx.scale(1, 60 / spotRx);
+  const spotGrad = ctx.createRadialGradient(0, 0, spotRx * 0.15, 0, 0, spotRx);
+  spotGrad.addColorStop(0, "rgba(255, 240, 56, 0.34)");
+  spotGrad.addColorStop(0.7, "rgba(255, 240, 56, 0.18)");
+  spotGrad.addColorStop(1, "rgba(255, 240, 56, 0)");
+  ctx.fillStyle = spotGrad;
   ctx.beginPath();
-  ctx.ellipse(cat.w * 0.5, cat.h * 0.65, Math.min(210, cat.w * 0.32), 56, 0, 0, Math.PI * 2);
+  ctx.arc(0, 0, spotRx, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
 
   drawYarn(ctx, cat.yarn);
+  if (cat.box) drawBoxBack(ctx, cat.box);
+  if (cat.box && !cat.inBox && cat.y > cat.box.y + 4) drawBoxFront(ctx, cat.box);
 
-  const lookAngle = cat.pointer.active ? Math.atan2(cat.pointer.y - proj.head.y, cat.pointer.x - proj.head.x) : null;
-  drawCosmicCat(ctx, proj, { coatName, showBones, time: cat.time, lookAngle });
+  const lookTarget = cat.butterfly
+    ? { x: cat.butterfly.x, y: cat.butterfly.y }
+    : cat.pointer.active
+      ? { x: cat.pointer.x, y: cat.pointer.y }
+      : null;
+  const lookAngle = lookTarget ? Math.atan2(lookTarget.y - proj.head.y, lookTarget.x - proj.head.x) : null;
+  drawCosmicCat(ctx, proj, { coatName, appearance, showBones, time: cat.time, lookAngle });
+  if (cat.box && (cat.inBox || cat.y <= cat.box.y + 4)) drawBoxFront(ctx, cat.box);
+  drawButterfly(ctx, cat.butterfly, cat.time);
   drawTokenChip(ctx, cat.tokenChip);
 
   if (cat.meowTimer > 0 && cat.meowBubble) {

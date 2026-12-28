@@ -1,9 +1,22 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import test from "node:test";
 import { isValidTaiwanId, restoreRedacted, scanText } from "../src/secretGuard.js";
 import { CLIPS } from "../src/cosmicClips.js";
-import { createCatState, DIRECTIONS_8, projectPose, setPointer, stepCat, triggerAction } from "../src/cosmicRig.js";
+import { createCatState, DIRECTIONS_8, interactBoxAt, projectPose, setPointer, stepCat, triggerAction } from "../src/cosmicRig.js";
 import { lookupCompanyKb } from "../src/companyKb.js";
+import {
+  buildEmbedSnippet,
+  createDefaultConfig,
+  decodeConfigHash,
+  deriveCustomCoat,
+  encodeConfigHash,
+  exportConfigJson,
+  normalizeConfig,
+  parseConfigJson,
+  resolveCoat,
+} from "../src/keycatConfig.js";
 
 test("Taiwan National ID checksum distinguishes valid vs invalid IDs", () => {
   assert.equal(isValidTaiwanId("A123456789"), true);
@@ -43,8 +56,8 @@ test("L3 redacts user-defined custom sensitive keywords cleanly", () => {
   assert.equal(res.redactedText, "下週要送給<CLIENT_A_1>的規格草稿");
 });
 
-test("cosmicRig projects all 17 clips across all 8 directions with 18 finite bones", () => {
-  assert.equal(CLIPS.length, 17);
+test("cosmicRig projects all 22 clips across all 8 directions with 18 finite bones", () => {
+  assert.equal(CLIPS.length, 22);
   assert.equal(DIRECTIONS_8.length, 8);
   for (const clip of CLIPS) {
     for (const dir of DIRECTIONS_8) {
@@ -109,7 +122,7 @@ test("cosmicRig chases yarn ball and triggers spinFall dizzy on rapid mouse shak
   assert.equal(poked, true, "右鍵選單彈出後宇宙貓應跑過來伸爪戳選單");
 });
 
-test("companyKb returns cited internal docs on match and refuses cleanly on unknown queries", () => {
+test("companyKb returns cited internal docs on match, supports custom entries, and refuses unknown queries", () => {
   const hit = lookupCompanyKb("SIEM 4719 告警與日報查詢 0 筆靜默失敗");
   assert.equal(hit.matched, true);
   assert.ok(hit.hits.some((h) => h.id === "SIEM-4719"));
@@ -118,4 +131,104 @@ test("companyKb returns cited internal docs on match and refuses cleanly on unkn
   const miss = lookupCompanyKb("尾牙抽獎餐廳訂位預算");
   assert.equal(miss.matched, false);
   assert.equal(miss.hits.length, 0);
+
+  const customHit = lookupCompanyKb("查詢 ACME-999 發票簽核流程", [{
+    id: "ACME-999",
+    docName: "ACME-999 費用核銷辦法",
+    page: "第 2 頁",
+    category: "財務規範",
+    keywords: ["ACME-999", "發票簽核"],
+    summary: "超過五萬元須加會財務主管。",
+    plainExplain: "超過五萬記得多送財務主管。",
+    boundary: "僅適用研發部門。",
+  }]);
+  assert.equal(customHit.matched, true);
+  assert.equal(customHit.hits[0].id, "ACME-999");
+});
+
+test("cosmicRig supports butterfly leaping, cardboard box hop-in/pop-out, and autonomous idle theater", () => {
+  const cat = createCatState(660, 410);
+  triggerAction(cat, "butterfly");
+  let batted = false;
+  for (let i = 0; i < 320; i += 1) {
+    if (stepCat(cat, 0.016).includes("butterfly-bat")) { batted = true; break; }
+  }
+  assert.equal(batted, true, "宇宙貓應追逐星塵蝴蝶並跳撲互動");
+
+  const catBox = createCatState(660, 410);
+  triggerAction(catBox, "box");
+  let entered = false;
+  for (let i = 0; i < 300; i += 1) {
+    if (stepCat(catBox, 0.016).includes("box-enter")) { entered = true; break; }
+  }
+  assert.equal(entered, true, "紙箱落地後宇宙貓應主動鑽進箱中");
+  assert.equal(catBox.inBox, true);
+  assert.equal(catBox.clip, "loaf");
+
+  const popped = interactBoxAt(catBox, catBox.box.x, catBox.box.y - 20);
+  assert.equal(popped, true, "點擊紙箱應讓貓咪驚喜彈出");
+  assert.equal(catBox.inBox, false);
+  assert.equal(catBox.clip, "startled");
+
+  const catIdle = createCatState(660, 410);
+  const idleClips = new Set();
+  for (let i = 0; i < 600; i += 1) {
+    stepCat(catIdle, 0.025);
+    idleClips.add(catIdle.clip);
+  }
+  assert.ok(idleClips.has("loaf") || idleClips.has("wash") || idleClips.has("yawn"), "待機自主小劇場應觸發生活感動作");
+});
+
+test("keycatConfig validates JSON import/export, hash preset round-trip, custom coats, and embed snippet", () => {
+  const def = createDefaultConfig();
+  assert.equal(def.version, 1);
+
+  const custom = normalizeConfig({
+    appearance: { coat: "custom", customFur: "#223366", customAccent: "#fff038", faceStyle: "ditto", accessory: "bow", earStyle: "plump", scale: 1.15 },
+    behaviour: { pointerMode: "laser", pointerColor: "red", autoIdle: false },
+    guard: { enabled: true, customWords: [{ term: "秘密專案", alias: "PROJ_X" }] },
+  });
+  const json = exportConfigJson(custom);
+  const parsed = parseConfigJson(json);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.config.appearance.faceStyle, "ditto");
+  assert.equal(parsed.config.appearance.accessory, "bow");
+  assert.equal(parsed.config.guard.customWords[0].alias, "PROJ_X");
+
+  assert.equal(parseConfigJson("{bad json").ok, false);
+  assert.equal(parseConfigJson("[]").ok, false);
+
+  const token = encodeConfigHash(custom);
+  const decoded = decodeConfigHash(`#preset=${token}`);
+  assert.equal(decoded.appearance.coat, "custom");
+  assert.equal(decoded.appearance.customFur, "#223366");
+  assert.equal(decoded.behaviour.pointerColor, "red");
+
+  const coat = resolveCoat(custom.appearance);
+  assert.equal(coat.fur, "#223366");
+  assert.ok(coat.innerStroke && coat.furShade && coat.earInner);
+  assert.equal(deriveCustomCoat("not-a-hex").fur, "#3B4A8B");
+
+  const snippet = buildEmbedSnippet(custom, "https://example.com/keycat-embed.js");
+  assert.match(snippet, /data-coat="custom"/);
+  assert.match(snippet, /data-face="ditto"/);
+  assert.match(snippet, /data-accessory="bow"/);
+  assert.match(snippet, /data-pointer="laser"/);
+  assert.match(snippet, /data-pointer-color="red"/);
+});
+
+test("Chrome MV3 extension manifest uses minimal permissions and references valid assets", () => {
+  const extDir = path.resolve(import.meta.dirname, "..", "extension");
+  const manifest = JSON.parse(fs.readFileSync(path.join(extDir, "manifest.json"), "utf8"));
+  assert.equal(manifest.manifest_version, 3);
+  assert.deepEqual(manifest.permissions, ["storage", "contextMenus"]);
+  assert.equal(manifest.host_permissions, undefined, "不應申請額外寬鬆 host_permissions");
+  const matches = manifest.content_scripts[0].matches;
+  assert.ok(matches.includes("https://chatgpt.com/*"));
+  assert.ok(matches.includes("https://claude.ai/*"));
+  assert.ok(matches.includes("https://gemini.google.com/*"));
+  assert.ok(!matches.includes("<all_urls>"), "不應要求 <all_urls>");
+  for (const sz of ["16", "48", "128"]) {
+    assert.ok(fs.existsSync(path.join(extDir, manifest.icons[sz])), `缺少圖示 ${manifest.icons[sz]}`);
+  }
 });

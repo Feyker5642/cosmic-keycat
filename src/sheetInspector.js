@@ -6,7 +6,7 @@ import { CLIPS } from "./cosmicClips.js";
 import { DIRECTIONS_8, projectPose } from "./cosmicRig.js";
 import { drawCosmicCat } from "./cosmicRenderer.js";
 
-export function createSheetInspector(hostEl, { onPickClip, getCoat, getShowBones }) {
+export function createSheetInspector(hostEl, { onPickClip, getCoat, getAppearance, getShowBones }) {
   let yaw = 0;
   let speed = 1;
   let paused = false;
@@ -81,8 +81,8 @@ export function createSheetInspector(hostEl, { onPickClip, getCoat, getShowBones
   const grid = document.createElement("div");
   grid.className = "kc-sheet-grid";
 
-  // 展示前 16 組核心動作（4×4）
-  for (const clip of CLIPS.slice(0, 16)) {
+  // 展示全部 22 組核心與生活感動作
+  for (const clip of CLIPS) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "kc-sheet-cell";
@@ -106,12 +106,13 @@ export function createSheetInspector(hostEl, { onPickClip, getCoat, getShowBones
         slider.value = String(Math.round(((time * 0.7) % 1) * 100));
       }
       const coatName = getCoat();
+      const appearance = getAppearance ? getAppearance() : null;
       const showBones = getShowBones();
       for (const cell of cells) {
         const u = paused ? scrub : (time / cell.clip.duration) % 1;
         const proj = projectPose(cell.clip.id, u, yaw, 80, 94, 0.72);
         cell.ctx.clearRect(0, 0, 160, 108);
-        drawCosmicCat(cell.ctx, proj, { coatName, showBones, time });
+        drawCosmicCat(cell.ctx, proj, { coatName, appearance, showBones, time });
       }
     },
     setDirection(nextYaw) {

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cosmic KeyCat — Local AI Secret Guard</title>
+    <link rel="stylesheet" href="./popup.css" />
+  </head>
+  <body>
+    <main class="kcp">
+      <header class="kcp-head">
+        <div class="kcp-brand">
+          <span class="kcp-dot" aria-hidden="true"></span>
+          <strong>COSMIC KEYCAT</strong>
+        </div>
+        <span class="kcp-badge">0 B 上傳</span>
+      </header>
+
+      <section class="kcp-sec">
+        <label class="kcp-toggle-row">
+          <span>
+            <b>啟用 Ctrl+V 貼上防洩密</b>
+            <small>於 ChatGPT／Claude／Gemini／DeepSeek 本機攔截金鑰與個資</small>
+          </span>
+          <input type="checkbox" id="opt-guard" checked />
+        </label>
+        <label class="kcp-toggle-row">
+          <span>
+            <b>顯示 AI 頁面宇宙貓</b>
+            <small>追游標與飛撲咬碎金鑰（手機窄視窗與減少動態自動隱藏）</small>
+          </span>
+          <input type="checkbox" id="opt-cat" checked />
+        </label>
+        <p class="kcp-stat" id="stat-line">本機累計攔截：0 次（從不保存原值）</p>
+      </section>
+
+      <section class="kcp-sec">
+        <div class="kcp-row">
+          <span class="kcp-lbl">毛色</span>
+          <div class="kcp-swatches" id="swatch-list"></div>
+        </div>
+        <div class="kcp-row">
+          <span class="kcp-lbl">表情</span>
+          <div class="kcp-seg" id="face-seg">
+            <button type="button" data-face="star">經典星眸</button>
+            <button type="button" data-face="ditto">呆萌 •‿•</button>
+          </div>
+        </div>
+        <div class="kcp-row">
+          <span class="kcp-lbl">配件</span>
+          <div class="kcp-seg" id="acc-seg">
+            <button type="button" data-acc="halo">土星環</button>
+            <button type="button" data-acc="bow">領結</button>
+            <button type="button" data-acc="glasses">眼鏡</button>
+            <button type="button" data-acc="none">無</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="kcp-sec">
+        <span class="kcp-lbl">L3 本機自訂敏感詞（公司名／客戶代號）</span>
+        <form id="word-form" class="kcp-form">
+          <input id="word-term" type="text" maxlength="40" placeholder="敏感詞，如：星辰精密" />
+          <input id="word-alias" type="text" maxlength="20" placeholder="代號（選填）" />
+          <button type="submit">加入</button>
+        </form>
+        <ul id="word-chips" class="kcp-chips"></ul>
+      </section>
+
+      <footer class="kcp-foot">
+        <button type="button" id="btn-export">匯出設定</button>
+        <label class="kcp-import-btn">
+          匯入 JSON
+          <input type="file" id="file-import" accept=".json,application/json" hidden />
+        </label>
+        <a href="https://feyker.dev/tools/keycat/" target="_blank" rel="noreferrer">完整展台 ↗</a>
+      </footer>
+      <p class="kcp-msg" id="popup-msg" aria-live="polite"></p>
+    </main>
+    <script src="./popup.js"></script>
+  </body>
+</html>

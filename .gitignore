@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-extension/
 .archive-v2/
 .DS_Store
 Thumbs.db

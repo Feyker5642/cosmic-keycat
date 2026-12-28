@@ -83,12 +83,16 @@ export const MOCK_INTRANET_SNIPPETS = [
   },
 ];
 
-export function lookupCompanyKb(query) {
+export function lookupCompanyKb(query, customEntries = []) {
   const q = String(query ?? "").trim();
   if (!q) return { matched: false, query: "", hits: [], note: "請先反白一段文字或點上方快捷測題。" };
 
+  const pool = Array.isArray(customEntries) && customEntries.length > 0
+    ? [...customEntries, ...COMPANY_KB]
+    : COMPANY_KB;
+
   const lower = q.toLowerCase();
-  const scored = COMPANY_KB.map((doc) => {
+  const scored = pool.map((doc) => {
     const matchedKeywords = doc.keywords.filter((kw) => lower.includes(kw.toLowerCase()));
     return { doc, matchedKeywords, score: matchedKeywords.length };
   })

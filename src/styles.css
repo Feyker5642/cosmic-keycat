@@ -58,12 +58,31 @@ body {
 
 .kc-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
 
-.kc-coat-group {
+.kc-coat-swatches {
   display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 9px;
   border: 1px solid var(--hairline);
   border-radius: 6px;
   background: var(--surface);
-  overflow: hidden;
+}
+
+.kc-top-swatch {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1.5px solid rgba(15, 27, 56, 0.28);
+  border-radius: 50%;
+  background: var(--sw, #0E121F);
+  cursor: pointer;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+.kc-top-swatch:hover { transform: scale(1.12); }
+.kc-top-swatch.is-active {
+  border-color: var(--cobalt);
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--cobalt);
 }
 
 .kc-pill, .kc-toggle {
@@ -473,6 +492,107 @@ body {
   cursor: pointer;
 }
 .kc-ctx-menu button:hover { background: var(--yellow); }
+
+/* 模式 03：客製化與一行嵌入工作台 */
+.kc-studio { display: grid; gap: 16px; }
+.kc-studio-sec { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--hairline); }
+.kc-studio-sec:first-of-type { padding-top: 4px; border-top: 0; }
+.kc-studio-row {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+}
+.kc-studio-label { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.kc-studio-label code { font-family: var(--mono); color: var(--ink); background: var(--cobalt-soft); padding: 1px 5px; border-radius: 4px; }
+
+.kc-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.kc-swatch {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1.5px solid rgba(15, 27, 56, 0.28);
+  border-radius: 50%;
+  background: var(--sw, #0E121F);
+  color: #fff;
+  font: 800 13px/1 var(--mono);
+  cursor: pointer;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+.kc-swatch.is-custom { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+.kc-swatch:hover { transform: scale(1.1); }
+.kc-swatch.is-active {
+  border-color: var(--cobalt);
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--cobalt);
+}
+
+.kc-custom-colors {
+  grid-column: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 2px;
+}
+.kc-custom-colors label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.kc-custom-colors input[type="color"] {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.kc-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.kc-seg button {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 600 12px/1 var(--sans);
+  cursor: pointer;
+}
+.kc-seg button:hover { border-color: var(--cobalt); color: var(--cobalt); }
+.kc-seg button.is-active { border-color: var(--ink); background: var(--ink); color: #fff; }
+
+.kc-range-wrap { display: flex; align-items: center; gap: 10px; }
+.kc-range-wrap input[type="range"] { flex: 1; accent-color: var(--cobalt); cursor: pointer; }
+.kc-range-wrap code {
+  min-width: 44px;
+  text-align: right;
+  font: 700 12px/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.kc-check-line { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink); cursor: pointer; }
+.kc-check-line input { accent-color: var(--cobalt); width: 15px; height: 15px; }
+
+.kc-studio-embed-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.kc-embed-code {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1.5px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 500 11.5px/1.55 var(--mono);
+  resize: none;
+}
+.kc-studio-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.kc-file-btn { display: inline-flex; align-items: center; }
+.kc-studio-status { margin: 0; font-size: 12px; color: var(--muted); }
+.kc-studio-status[data-tone="danger"] { color: var(--danger); font-weight: 600; }
 
 .kc-credit {
   margin-top: 16px;

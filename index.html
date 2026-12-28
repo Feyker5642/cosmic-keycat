@@ -15,11 +15,14 @@
           <span class="kc-brand-sub">宇宙守門貓 · 2.5D 18 骨八方向 · 0 bytes 上傳</span>
         </div>
         <div class="kc-controls">
-          <div class="kc-coat-group" role="group" aria-label="切換宇宙貓毛色">
-            <button type="button" class="kc-pill is-active" data-coat="cosmic" aria-pressed="true">宇宙黑貓</button>
-            <button type="button" class="kc-pill" data-coat="cobalt" aria-pressed="false">鈷藍星貓</button>
-            <button type="button" class="kc-pill" data-coat="nebula" aria-pressed="false">銀河奶油</button>
+          <div class="kc-coat-swatches" role="group" aria-label="快速切換宇宙貓毛色">
+            <button type="button" class="kc-top-swatch is-active" data-coat="cosmic" aria-pressed="true" title="宇宙黑貓" aria-label="宇宙黑貓" style="--sw:#0E121F"></button>
+            <button type="button" class="kc-top-swatch" data-coat="cobalt" aria-pressed="false" title="鈷藍星貓" aria-label="鈷藍星貓" style="--sw:#0B4DFF"></button>
+            <button type="button" class="kc-top-swatch" data-coat="nebula" aria-pressed="false" title="銀河奶油" aria-label="銀河奶油" style="--sw:#FFF9EB"></button>
+            <button type="button" class="kc-top-swatch" data-coat="ginger" aria-pressed="false" title="落日橘貓" aria-label="落日橘貓" style="--sw:#F59E3F"></button>
+            <button type="button" class="kc-top-swatch" data-coat="matcha" aria-pressed="false" title="星葉抹茶" aria-label="星葉抹茶" style="--sw:#6CC07F"></button>
           </div>
+          <button type="button" id="btn-pointer" class="kc-toggle is-active" aria-pressed="true" title="切換逗貓星標光點游標與標準箭頭">光點游標</button>
           <button type="button" id="btn-sheet" class="kc-toggle" aria-pressed="false">Sprite sheet</button>
           <button type="button" id="btn-bones" class="kc-toggle" aria-pressed="false">Show bones</button>
           <label class="kc-vol-pill" title="拖動音量條，宇宙貓會張嘴喵叫！">
@@ -37,7 +40,7 @@
               <span class="kc-mac-dots" aria-hidden="true"><i></i><i></i><i></i></span>
               <span id="stage-state-badge" class="kc-state-chip">IDLE · 待機觀察</span>
             </div>
-            <span class="kc-stage-hint">移游標追趕 · 拖曳毛線球 · 舞台右鍵看貓戳選單 · 猛晃會暈</span>
+            <span class="kc-stage-hint">追光點 · 拖毛線球 · 放蝴蝶／紙箱 · 右鍵看貓戳選單</span>
           </div>
 
           <div id="stage-wrap" class="kc-stage-wrap">
@@ -52,14 +55,16 @@
               <button type="button" role="menuitem" data-file-act="leak" data-poke="要咬這份金鑰嗎？">貼進 AI 試測飛撲咬碎</button>
               <button type="button" role="menuitem" data-file-act="kb" data-poke="戴眼鏡幫你查！">戴眼鏡查企業資安規範</button>
               <button type="button" role="menuitem" data-file-act="yarn" data-poke="丟球球！快丟！">把毛線球丟出去追</button>
+              <button type="button" role="menuitem" data-file-act="butterfly" data-poke="有發光蝴蝶！">放出星塵蝴蝶飛舞</button>
+              <button type="button" role="menuitem" data-file-act="box" data-poke="要鑽紙箱嗎？">丟一個小紙箱進來</button>
               <button type="button" role="menuitem" data-file-act="roll" data-poke="翻肚撒嬌嗎？">翻肚打滾撒嬌</button>
               <button type="button" role="menuitem" data-file-act="sleep" data-poke="要睡覺了嗎…">原地捲尾打盹</button>
             </div>
 
-            <!-- 16 組即時八方向動畫 Sprite Sheet 浮層 -->
-            <div id="sheet-overlay" class="kc-sheet-overlay" hidden aria-label="16 組 2.5D 八方向即時動作表">
+            <!-- 22 組即時八方向動畫 Sprite Sheet 浮層 -->
+            <div id="sheet-overlay" class="kc-sheet-overlay" hidden aria-label="22 組 2.5D 八方向即時動作表">
               <div class="kc-sheet-head">
-                <strong>16 組 2.5D 八方向即時動作表（點方位盤轉角度，點任一格回舞台演練）</strong>
+                <strong>22 組 2.5D 八方向即時動作表（點方位盤轉角度，點任一格回舞台演練）</strong>
                 <button type="button" id="btn-sheet-close" class="kc-mini-btn">回到互動舞台</button>
               </div>
               <div id="sheet-host" class="kc-sheet-host"></div>
@@ -68,12 +73,15 @@
             <div id="stage-toast" class="kc-stage-toast" aria-live="polite"></div>
           </div>
 
-          <div class="kc-dock" role="group" aria-label="11 組即時動作觸發">
-            <button type="button" data-action="walk">漫步</button>
-            <button type="button" data-action="leftPaw">左爪拍</button>
-            <button type="button" data-action="rightPaw">右爪拍</button>
-            <button type="button" data-action="bothPaws">雙爪拍</button>
-            <button type="button" data-action="yarn">丟毛線球</button>
+          <div class="kc-dock" role="group" aria-label="即時動作與玩具觸發">
+            <button type="button" data-action="yarn">毛線球</button>
+            <button type="button" data-action="butterfly">星塵蝴蝶</button>
+            <button type="button" data-action="box">小紙箱</button>
+            <button type="button" data-action="loaf">吐司趴</button>
+            <button type="button" data-action="wash">舔爪洗臉</button>
+            <button type="button" data-action="yawn">打哈欠</button>
+            <button type="button" data-action="chaseTail">追尾巴</button>
+            <button type="button" data-action="startled">嚇一跳</button>
             <button type="button" data-action="stretch">伸懶腰</button>
             <button type="button" data-action="roll">翻肚打滾</button>
             <button type="button" data-action="volume">喵一下</button>
@@ -83,13 +91,16 @@
           </div>
         </section>
 
-        <section class="kc-guard-card" aria-label="防洩密與企業右鍵查庫實測面板">
+        <section class="kc-guard-card" aria-label="防洩密、右鍵查庫與客製化工作台">
           <div class="kc-panel-tabs" role="tablist" aria-label="切換實測模式">
             <button type="button" role="tab" id="tab-paste" class="kc-tab is-active" aria-selected="true" data-mode="paste">
-              01 · 貼上防洩密守門
+              01 · 防洩密守門
             </button>
             <button type="button" role="tab" id="tab-kb" class="kc-tab" aria-selected="false" data-mode="kb">
-              02 · 企業右鍵查公司資料
+              02 · 右鍵查庫
+            </button>
+            <button type="button" role="tab" id="tab-studio" class="kc-tab" aria-selected="false" data-mode="studio">
+              03 · 客製與嵌入
             </button>
             <span class="kc-net-badge" title="純本機瀏覽器執行，絕不送出外部請求">NET: 0 B</span>
           </div>
@@ -179,6 +190,9 @@
               <strong>企業落地原理（Chrome Manifest V3）</strong>：IT 用群組原則（GPO）統一派發擴充 → 僅要 <code>activeTab</code> 最小權限 → 同仁反白按右鍵呼叫 <code>contextMenus</code> → 側邊欄帶著個人 SSO 權限查詢內網 RAG／MCP，不跳窗、不外流公司原件。
             </p>
           </div>
+
+          <!-- 模式 03：客製化外觀、規則 JSON 匯入匯出與一行嵌入 -->
+          <div id="pane-studio" class="kc-pane" hidden></div>
         </section>
       </main>
 
