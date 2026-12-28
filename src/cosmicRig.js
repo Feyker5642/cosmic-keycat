@@ -160,12 +160,12 @@ export function endDragYarn(cat) {
   if (cat.yarn) cat.yarn.dragging = false;
 }
 
-// 點擊紙箱時讓躲在裡面的貓咪驚喜彈出，或讓待機貓跑去鑽箱。
+// 點擊紙箱時讓躲在裡面的貓咪驚喜彈跳出來（跳出後立即清掉紙箱，避免反覆進出）。
 export function interactBoxAt(cat, x, y) {
   const b = cat.box;
   if (!b) return false;
-  if (Math.abs(x - b.x) <= b.w * 0.56 && Math.abs(y - (b.y - b.h * 0.45)) <= b.h * 0.72) {
-    if (cat.inBox) {
+  if (Math.abs(x - b.x) <= b.w * 0.62 && Math.abs(y - (b.y - b.h * 0.45)) <= b.h * 0.78) {
+    if (cat.inBox || b.phase === "inside") {
       cat.inBox = false;
       cat.box = null;
       triggerAction(cat, "startled");
@@ -259,7 +259,7 @@ export function triggerAction(cat, action, payload = null) {
   }
 
   if (action === "box") {
-    if (cat.box && cat.inBox) {
+    if (cat.box && (cat.inBox || cat.box.phase === "inside")) {
       cat.inBox = false;
       cat.box = null;
       triggerAction(cat, "startled");
@@ -268,13 +268,33 @@ export function triggerAction(cat, action, payload = null) {
       return;
     }
     cat.butterfly = null;
-    const bx = clamp(cat.x > cat.w * 0.5 ? cat.w * 0.34 : cat.w * 0.66, 94, cat.w - 94);
-    cat.box = { x: bx, y: 72, targetY: cat.h - 24, vy: 0, w: 96, h: 64, landed: false };
+    const boxScale = payload?.boxScale ?? 1;
+    const bx = clamp(cat.x > cat.w * 0.5 ? cat.w * 0.34 : cat.w * 0.66, 118, cat.w - 118);
+    const floorY = clamp(payload?.floorY ?? cat.h - 24, 130, cat.h - 24);
+    cat.box = {
+      x: bx,
+      y: Math.max(46, floorY - 220),
+      targetY: floorY,
+      vy: 0,
+      w: Math.round(112 * boxScale),
+      h: Math.round(70 * boxScale),
+      scale: boxScale,
+      sx: 1,
+      sy: 1,
+      svx: 0,
+      svy: 0,
+      landed: false,
+      phase: "drop", // drop -> approach -> crouch -> jumping -> inside
+      phaseT: 0,
+      jumpStartX: cat.x,
+      jumpStartY: cat.y,
+      jumpT: 0,
+    };
     cat.inBox = false;
     cat.lockTimer = 0;
     cat.clip = "walk";
     cat.meowBubble = "是紙箱！！";
-    cat.meowTimer = 1.3;
+    cat.meowTimer = 1.25;
     return;
   }
 
@@ -391,16 +411,28 @@ function stepButterfly(cat, dt) {
 
 function stepBox(cat, dt) {
   const b = cat.box;
-  if (!b || b.landed) return;
-  b.vy += 1850 * dt;
+  if (!b) return;
+  // 紙箱自身的落地／接貓彈壓微彈簧
+  b.svx += ((1 - b.sx) * 190 - b.svx * 14) * dt;
+  b.svy += ((1 - b.sy) * 190 - b.svy * 14) * dt;
+  b.sx = clamp(b.sx + b.svx * dt, 0.84, 1.18);
+  b.sy = clamp(b.sy + b.svy * dt, 0.82, 1.16);
+
+  if (b.landed) return;
+  b.vy += 1950 * dt;
   b.y += b.vy * dt;
   if (b.y >= b.targetY) {
     b.y = b.targetY;
-    if (Math.abs(b.vy) > 190) {
-      b.vy *= -0.26;
+    if (Math.abs(b.vy) > 210) {
+      b.vy *= -0.24;
+      b.svx += 3.8;
+      b.svy -= 4.4;
     } else {
       b.vy = 0;
       b.landed = true;
+      b.svx += 2.2;
+      b.svy -= 2.6;
+      if (b.phase === "drop") b.phase = "approach";
     }
   }
 }
@@ -508,6 +540,80 @@ export function stepCat(cat, rawDt) {
       cat.targetYaw = Math.PI * 0.35;
       events.push("present");
     }
+  } else if (cat.box && (cat.box.phase === "crouch" || cat.box.phase === "jumping")) {
+    const b = cat.box;
+    if (b.phase === "crouch") {
+      // 在箱外微蹲蓄力，朝向箱口準備起跳（絕不穿牆！）
+      cat.vx *= 0.7;
+      cat.vy *= 0.7;
+      b.phaseT += dt;
+      cat.targetYaw = Math.atan2(b.targetY - cat.y - 16, b.x - cat.x);
+      cat.clip = "sit";
+      if (b.phaseT >= 0.2) {
+        b.phase = "jumping";
+        b.jumpT = 0;
+        b.jumpStartX = cat.x;
+        b.jumpStartY = cat.y;
+        cat.clip = "pounce";
+        cat.clipTime = 0;
+        impulseSquash(cat, -3.2, 4.4);
+        events.push("box-jump");
+      }
+    } else {
+      // 真實貓咪拋物線優雅越過紙箱上緣，過最高點（jumpT >= 0.56）切到前壁後面落箱！
+      b.jumpT = Math.min(1, b.jumpT + dt / 0.48);
+      const t = b.jumpT;
+      const smooth = t * t * (3 - 2 * t);
+      const endY = b.targetY - b.h * 0.26;
+      const prevX = cat.x;
+      const prevY = cat.y;
+      cat.x = lerp(b.jumpStartX, b.x, smooth);
+      cat.y = lerp(b.jumpStartY, endY, smooth);
+      cat.vx = (cat.x - prevX) / dt;
+      cat.vy = (cat.y - prevY) / dt;
+      cat.extraAirY = Math.sin(t * Math.PI) * (b.h * 0.78 + 18);
+      cat.targetYaw = t < 0.62 ? Math.atan2(endY - b.jumpStartY, b.x - b.jumpStartX) : Math.PI * 0.5;
+      if (t >= 0.68 && cat.clip !== "idle") {
+        cat.clip = "idle";
+        cat.clipTime = 0;
+      }
+      if (t >= 1) {
+        cat.x = b.x;
+        cat.y = endY;
+        cat.vx = 0;
+        cat.vy = 0;
+        cat.extraAirY = 0;
+        cat.inBox = true;
+        b.phase = "inside";
+        cat.clip = "idle";
+        cat.clipTime = 0;
+        cat.lockTimer = 999;
+        cat.targetYaw = Math.PI * 0.5;
+        b.svx += 4.2;
+        b.svy -= 4.8;
+        impulseSquash(cat, 2.6, -2.2);
+        cat.meowBubble = "箱子剛剛好！✦";
+        cat.meowTimer = 1.6;
+        spawnParticles(cat, b.x, b.targetY - b.h * 0.95, "#FFF038", 6, "star");
+        events.push("box-enter");
+      }
+    }
+  } else if (cat.inBox && cat.box && cat.box.phase === "inside") {
+    // 端坐於箱內正中央，整張可愛貓臉與雙耳完整探出箱口跟著看游標，絕不抖動亦不露底！
+    cat.vx = 0;
+    cat.vy = 0;
+    cat.extraAirY = 0;
+    cat.clip = "idle";
+    if (cat.pointer.active) {
+      const dx = cat.pointer.x - cat.box.x;
+      const turn = clamp(dx / 280, -0.34, 0.34);
+      cat.targetYaw = Math.PI * 0.5 - turn;
+    } else {
+      cat.targetYaw = Math.PI * 0.5;
+    }
+    // 依朝向微調水平中心，確保頭部始終對齊箱口正中央
+    cat.x = cat.box.x - Math.cos(cat.yaw) * 10 * (cat.box.scale || 1);
+    cat.y = cat.box.targetY - cat.box.h * 0.26;
   } else if (cat.lockTimer > 0) {
     cat.extraAirY = lerp(cat.extraAirY, 0, clamp(dt * 14, 0, 1));
     cat.vx *= Math.pow(0.05, dt);
@@ -515,13 +621,10 @@ export function stepCat(cat, rawDt) {
     if (cat.clip === "sleep" || cat.clip === "loaf") {
       const movedFar = cat.pointer.active && Math.hypot(cat.pointer.x - cat.x, cat.pointer.y - (cat.y - 30)) > 125;
       if (cat.yarn?.dragging || cat.butterfly || movedFar) {
-        cat.inBox = false;
         cat.lockTimer = 0;
         cat.clip = cat.clip === "sleep" ? "stretch" : "idle";
         cat.clipTime = 0;
         if (cat.clip === "stretch") cat.lockTimer = 1.1;
-      } else if (cat.inBox && cat.pointer.active) {
-        cat.targetYaw = clamp(Math.atan2(cat.pointer.y - (cat.y - 30), cat.pointer.x - cat.x), 0.15, Math.PI - 0.15);
       }
     } else {
       cat.lockTimer -= dt;
@@ -530,6 +633,8 @@ export function stepCat(cat, rawDt) {
   } else {
     cat.extraAirY = lerp(cat.extraAirY, 0, clamp(dt * 14, 0, 1));
     const yarnActive = cat.yarn && (cat.yarn.dragging || Math.hypot(cat.yarn.vx, cat.yarn.vy) > 15);
+    const launchSide = cat.box ? (cat.x >= cat.box.x ? 1 : -1) : 1;
+    const launchX = cat.box ? clamp(cat.box.x + launchSide * (cat.box.w * 0.86), 56, cat.w - 56) : 0;
     const goal = cat.menuTarget
       ? { x: cat.menuTarget.x, y: cat.menuTarget.y, kind: "menu" }
       : yarnActive
@@ -537,7 +642,7 @@ export function stepCat(cat, rawDt) {
         : cat.butterfly
           ? { x: cat.butterfly.x, y: cat.butterfly.groundY, kind: "butterfly" }
           : cat.box && !cat.inBox
-            ? { x: cat.box.x, y: cat.box.targetY, kind: "box" }
+            ? { x: launchX, y: clamp(cat.box.targetY + 4, 96, cat.h - 20), kind: "box" }
             : cat.pointer.active
               ? { x: cat.pointer.x, y: clamp(cat.pointer.y + 24, 92, cat.h - 24), kind: "pointer" }
               : null;
@@ -546,9 +651,9 @@ export function stepCat(cat, rawDt) {
       const dx = goal.x - cat.x;
       const dy = goal.y - cat.y;
       const dist = Math.hypot(dx, dy);
-      const stopRadius = goal.kind === "menu" ? 14 : goal.kind === "box" ? 26 : goal.kind === "yarn" ? 36 : goal.kind === "butterfly" ? 42 : 58;
+      const stopRadius = goal.kind === "menu" ? 14 : goal.kind === "box" ? 22 : goal.kind === "yarn" ? 36 : goal.kind === "butterfly" ? 42 : 58;
       if (dist > stopRadius) {
-        const fast = dist > 140 || goal.kind === "yarn" || goal.kind === "menu" || goal.kind === "butterfly";
+        const fast = dist > 140 || goal.kind === "yarn" || goal.kind === "menu" || goal.kind === "butterfly" || goal.kind === "box";
         const maxSpd = fast ? 290 : 118;
         cat.vx = lerp(cat.vx, (dx / dist) * maxSpd, clamp(dt * 9.5, 0, 1));
         cat.vy = lerp(cat.vy, (dy / dist) * maxSpd, clamp(dt * 9.5, 0, 1));
@@ -598,22 +703,16 @@ export function stepCat(cat, rawDt) {
             cat.clip = "sit";
           }
         } else if (goal.kind === "box" && cat.box) {
+          cat.targetYaw = Math.atan2(cat.box.targetY - cat.y - 16, cat.box.x - cat.x);
           if (!cat.box.landed) {
             cat.clip = "sit";
-            cat.targetYaw = Math.atan2(cat.box.y - (cat.y - 24), cat.box.x - cat.x);
           } else {
-            cat.x = cat.box.x;
-            cat.y = cat.box.y - 2;
-            cat.inBox = true;
-            cat.clip = "loaf";
+            // 停在箱外起跳點 → 進入蓄力微蹲，下一拍拋物線越過箱口跳入！
+            cat.box.phase = "crouch";
+            cat.box.phaseT = 0;
+            cat.clip = "sit";
             cat.clipTime = 0;
-            cat.lockTimer = 999;
-            cat.targetYaw = 0.52;
-            cat.meowBubble = "箱子剛剛好！✦";
-            cat.meowTimer = 1.5;
-            impulseSquash(cat, 3.2, -2.8);
-            spawnParticles(cat, cat.box.x, cat.box.y - cat.box.h, "#FFF038", 6, "star");
-            events.push("box-enter");
+            impulseSquash(cat, 3.4, -4.0);
           }
         } else {
           cat.idleSec += dt;

@@ -511,7 +511,7 @@ stageFileMenu.querySelectorAll("[data-file-act]").forEach((btn) => {
       triggerAction(cat, "butterfly");
       playFoley("boop");
     } else if (act === "box") {
-      triggerAction(cat, "box");
+      triggerAction(cat, "box", { boxScale: config.appearance.scale });
       playFoley("boop");
     } else if (act === "roll") {
       triggerAction(cat, "roll");
@@ -730,6 +730,11 @@ document.querySelectorAll("[data-action]").forEach((btn) => {
       playMeow(ratio);
       return;
     }
+    if (act === "box") {
+      triggerAction(cat, "box", { boxScale: config.appearance.scale });
+      playFoley("boop");
+      return;
+    }
     triggerAction(cat, act);
     if (act === "purrTurn" || act === "loaf") playFoley("purr");
     else if (["yarn", "butterfly", "box", "leftPaw", "rightPaw", "bothPaws", "startled"].includes(act)) playFoley("boop");
@@ -756,7 +761,7 @@ function frame(now) {
     for (const ev of events) {
       if (ev === "chomp") playFoley("chomp");
       else if (ev === "purr" || ev === "box-enter") playFoley("purr");
-      else if (ev === "yarn-bat" || ev === "menu-poke" || ev === "butterfly-bat") playFoley("boop");
+      else if (ev === "yarn-bat" || ev === "menu-poke" || ev === "butterfly-bat" || ev === "box-jump") playFoley("boop");
     }
     renderStage(ctx, cat, { appearance: config.appearance, showBones });
   }

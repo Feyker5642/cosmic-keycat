@@ -279,7 +279,7 @@ function drawBowTie(ctx, proj, coat) {
   ctx.restore();
 }
 
-export function drawCosmicCat(ctx, proj, { coatName = "cosmic", appearance = null, showBones = false, time = 0, lookAngle = null } = {}) {
+export function drawCosmicCat(ctx, proj, { coatName = "cosmic", appearance = null, showBones = false, hideShadow = false, time = 0, lookAngle = null } = {}) {
   const coat = appearance ? resolveCoat(appearance) : resolveCoat(coatName);
   const effectiveCoatId = appearance?.coat ?? coatName;
   const faceStyle = appearance?.faceStyle ?? "star";
@@ -407,7 +407,7 @@ export function drawCosmicCat(ctx, proj, { coatName = "cosmic", appearance = nul
   const drawX = ox - cx;
   const drawY = oy - cy;
 
-  drawGroundShadow(ctx, proj, ox, oy);
+  if (!hideShadow) drawGroundShadow(ctx, proj, ox, oy);
 
   // 沿著真實「頭頂法線」浮於雙耳之上的土星環（可依配件設定開關）
   const haloOffset = headFrame.earDist + 8.5 * s + Math.sin(time * 3.1) * 1.3 * s;
@@ -888,82 +888,296 @@ function drawButterfly(ctx, bfly, time) {
   ctx.restore();
 }
 
-function drawBoxBack(ctx, box) {
+// 判斷貓咪目前應畫在紙箱前壁「後面」（越過箱口下落中或已窩在箱內）還是「前面」（助跑、蓄力、起跳前半）。
+export function isCatInsideBoxLayer(cat) {
+  const b = cat?.box;
+  if (!b) return false;
+  return Boolean(cat.inBox || b.phase === "inside" || (b.phase === "jumping" && b.jumpT >= 0.56));
+}
+
+// 嚴格裁切在箱底與側壁之內（上方完全開放讓頭耳與跳躍自由伸展），物理保證 0 像素從箱底露幫！
+export function applyBoxInteriorClip(ctx, box) {
   if (!box) return;
-  const x = box.x - box.w * 0.5;
-  const y = box.y - box.h;
+  const sx = box.sx || 1;
+  const sy = box.sy || 1;
+  const w = box.w * sx;
+  const h = box.h * sy;
+  const rimY = box.y - h * 0.68;
+  const floorSafeY = box.y - Math.max(8, h * 0.14);
+  const halfTop = w * 0.48;
+  const halfBot = w * 0.42;
+
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(ctx.canvas.width, 0);
+  ctx.lineTo(ctx.canvas.width, rimY);
+  ctx.lineTo(box.x + halfTop, rimY);
+  ctx.lineTo(box.x + halfBot, floorSafeY);
+  ctx.lineTo(box.x - halfBot, floorSafeY);
+  ctx.lineTo(box.x - halfTop, rimY);
+  ctx.lineTo(0, rimY);
+  ctx.closePath();
+  ctx.clip();
+}
+
+export function drawBoxBack(ctx, box) {
+  if (!box) return;
+  const s = box.scale || 1;
+  const sx = box.sx || 1;
+  const sy = box.sy || 1;
+  const w = box.w;
+  const h = box.h;
+  const lift = Math.max(0, (box.targetY ?? box.y) - box.y);
+  const airFactor = Math.max(0.28, 1 - lift / 220);
+
+  // 1. 紙箱貼地雙層物理柔影（隨空中掉落高度淡化擴散，落地壓實）
   ctx.save();
-  // 紙箱貼地柔影
-  ctx.save();
-  ctx.translate(box.x + 3, box.y + 3);
-  ctx.scale(1, 0.24);
-  const sh = ctx.createRadialGradient(0, 0, 8, 0, 0, box.w * 0.68);
-  sh.addColorStop(0, "rgba(15, 27, 56, 0.24)");
+  ctx.translate(box.x + 3 * s, (box.targetY ?? box.y) + 3 * s);
+  ctx.scale(1, 0.23);
+  const shR = w * 0.68 * (0.94 + (1 - airFactor) * 0.25);
+  const sh = ctx.createRadialGradient(0, 0, shR * 0.14, 0, 0, shR);
+  sh.addColorStop(0, `rgba(12, 24, 56, ${(0.28 * airFactor).toFixed(3)})`);
+  sh.addColorStop(0.6, `rgba(15, 27, 56, ${(0.11 * airFactor).toFixed(3)})`);
   sh.addColorStop(1, "rgba(15, 27, 56, 0)");
   ctx.fillStyle = sh;
   ctx.beginPath();
-  ctx.arc(0, 0, box.w * 0.68, 0, Math.PI * 2);
+  ctx.arc(0, 0, shR, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
-  // 紙箱內腔與後翻蓋
-  ctx.fillStyle = "#B98A54";
+  // 2. 以底邊中心為錨點套用彈壓變形（落地與接貓時箱身自然彈性回彈）
+  ctx.save();
+  ctx.translate(box.x, box.y);
+  ctx.scale(sx, sy);
+
+  const halfTop = w * 0.5;
+  const halfBot = w * 0.44;
+  const topY = -h;
+  const rimY = -h * 0.66;
+  const backFlapH = h * 0.24;
+
+  // 純白刀模貼紙底襯＋乾淨外陰影
+  ctx.save();
+  ctx.shadowColor = "rgba(15, 27, 56, 0.18)";
+  ctx.shadowBlur = 9;
+  ctx.shadowOffsetY = 3;
+  ctx.fillStyle = "#FFFFFF";
   ctx.strokeStyle = "#FFFFFF";
-  ctx.lineWidth = 5;
+  ctx.lineWidth = Math.max(6, 7.5 * s);
+  ctx.lineJoin = "round";
   ctx.beginPath();
-  ctx.roundRect(x, y, box.w, box.h, 6);
+  ctx.moveTo(-halfTop - 13 * s, rimY + 6 * s);
+  ctx.lineTo(-halfTop, rimY - 2 * s);
+  ctx.lineTo(-halfTop + 4 * s, topY - backFlapH);
+  ctx.lineTo(halfTop - 4 * s, topY - backFlapH);
+  ctx.lineTo(halfTop, rimY - 2 * s);
+  ctx.lineTo(halfTop + 13 * s, rimY + 6 * s);
+  ctx.lineTo(halfTop + 8 * s, rimY + 17 * s);
+  ctx.lineTo(halfBot, 0);
+  ctx.lineTo(-halfBot, 0);
+  ctx.lineTo(-halfTop - 8 * s, rimY + 17 * s);
+  ctx.closePath();
   ctx.stroke();
   ctx.fill();
-  ctx.fillStyle = "#8C6234";
-  ctx.fillRect(x + 4, y + 3, box.w - 8, 20);
+  ctx.restore();
+
+  // 後翻折蓋（受頂光較亮，帶厚度邊線）
+  const flapGrad = ctx.createLinearGradient(0, topY - backFlapH, 0, topY);
+  flapGrad.addColorStop(0, "#F0CE9D");
+  flapGrad.addColorStop(1, "#D8AA72");
+  ctx.fillStyle = flapGrad;
+  ctx.strokeStyle = "#5B3B1A";
+  ctx.lineWidth = 1.5 * s;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(-halfTop + 2 * s, topY);
+  ctx.lineTo(-halfTop + 6 * s, topY - backFlapH);
+  ctx.lineTo(halfTop - 6 * s, topY - backFlapH);
+  ctx.lineTo(halfTop - 2 * s, topY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 2.5D 紙箱深邃內腔（上下暗度漸層＋內角立體折線）
+  const innerGrad = ctx.createLinearGradient(0, topY, 0, 0);
+  innerGrad.addColorStop(0, "#9A6C3C");
+  innerGrad.addColorStop(0.55, "#6E4924");
+  innerGrad.addColorStop(1, "#4E3217");
+  ctx.fillStyle = innerGrad;
+  ctx.beginPath();
+  ctx.moveTo(-halfTop + 1 * s, topY);
+  ctx.lineTo(halfTop - 1 * s, topY);
+  ctx.lineTo(halfBot, 0);
+  ctx.lineTo(-halfBot, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 內腔左右立體折角暗影線
+  ctx.strokeStyle = "rgba(42, 24, 9, 0.35)";
+  ctx.lineWidth = 1.1 * s;
+  ctx.beginPath();
+  ctx.moveTo(-halfTop + 11 * s, topY);
+  ctx.lineTo(-halfBot + 9 * s, rimY + 10 * s);
+  ctx.moveTo(halfTop - 11 * s, topY);
+  ctx.lineTo(halfBot - 9 * s, rimY + 10 * s);
+  ctx.stroke();
+
   ctx.restore();
 }
 
-function drawBoxFront(ctx, box) {
+export function drawBoxFront(ctx, box, coatOrAppearance = null, showRimPaws = false) {
   if (!box) return;
-  const x = box.x - box.w * 0.5;
-  const y = box.y - box.h * 0.64;
-  const fh = box.h * 0.64;
+  const s = box.scale || 1;
+  const sx = box.sx || 1;
+  const sy = box.sy || 1;
+  const w = box.w;
+  const h = box.h;
+
   ctx.save();
-  // 紙箱前壁（蓋住貓咪下半身，只留圓頭與雙耳探出紙箱緣！）
-  ctx.fillStyle = "#DFB37C";
-  ctx.strokeStyle = "#FFFFFF";
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.roundRect(x - 1, y, box.w + 2, fh + 1, [4, 4, 6, 6]);
-  ctx.stroke();
-  ctx.fill();
+  ctx.translate(box.x, box.y);
+  ctx.scale(sx, sy);
 
+  const halfTop = w * 0.5;
+  const halfBot = w * 0.44;
+  const rimY = -h * 0.66;
+  const frontH = -rimY;
+
+  // 左右外翻瓦楞耳翼（先畫在主前壁兩側，帶立體厚度漸層）
   ctx.strokeStyle = "#5B3B1A";
-  ctx.lineWidth = 1.6;
+  ctx.lineWidth = 1.5 * s;
+  ctx.lineJoin = "round";
+  for (const dir of [-1, 1]) {
+    ctx.fillStyle = dir < 0 ? "#EBC694" : "#DCAD73";
+    ctx.beginPath();
+    ctx.moveTo(dir * halfTop, rimY + 1 * s);
+    ctx.lineTo(dir * (halfTop + 13 * s), rimY + 7 * s);
+    ctx.lineTo(dir * (halfTop + 8 * s), rimY + 18 * s);
+    ctx.lineTo(dir * (halfTop - 2 * s), rimY + 12 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // 2.5D 梯形透視前壁（左上暖光 → 右下自然暖棕陰影）
+  const frontGrad = ctx.createLinearGradient(-halfTop, rimY, halfBot, 0);
+  frontGrad.addColorStop(0, "#EFC893");
+  frontGrad.addColorStop(0.55, "#DFAF75");
+  frontGrad.addColorStop(1, "#C79256");
+  ctx.fillStyle = frontGrad;
   ctx.beginPath();
-  ctx.roundRect(x, y, box.w, fh, [3, 3, 5, 5]);
+  ctx.moveTo(-halfTop, rimY);
+  ctx.lineTo(halfTop, rimY);
+  ctx.lineTo(halfBot, 0);
+  ctx.lineTo(-halfBot, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  // 細緻瓦楞紙微直紋與頂緣受光厚度線
+  ctx.save();
+  ctx.clip();
+  ctx.strokeStyle = "rgba(105, 65, 25, 0.065)";
+  ctx.lineWidth = 1;
+  for (let gx = -halfTop + 6; gx < halfTop; gx += 6.5 * s) {
+    ctx.beginPath();
+    ctx.moveTo(gx, rimY);
+    ctx.lineTo(gx * 0.88, 0);
+    ctx.stroke();
+  }
+  ctx.fillStyle = "rgba(255, 250, 236, 0.55)";
+  ctx.fillRect(-halfTop, rimY, w, 2.4 * s);
+  ctx.restore();
+
+  //  crisp 外輪廓線
+  ctx.strokeStyle = "#5B3B1A";
+  ctx.lineWidth = 1.6 * s;
+  ctx.beginPath();
+  ctx.moveTo(-halfTop, rimY);
+  ctx.lineTo(halfTop, rimY);
+  ctx.lineTo(halfBot, 0);
+  ctx.lineTo(-halfBot, 0);
+  ctx.closePath();
   ctx.stroke();
 
-  // 紙箱左右外翻耳翼
-  ctx.fillStyle = "#E8C392";
+  // 半透明亮黃封箱膠帶（自然翻折過箱口）
+  ctx.fillStyle = "rgba(255, 240, 56, 0.88)";
+  ctx.strokeStyle = "rgba(180, 148, 12, 0.45)";
+  ctx.lineWidth = 0.9 * s;
   ctx.beginPath();
-  ctx.moveTo(x, y + 1);
-  ctx.lineTo(x - 11, y + 12);
-  ctx.lineTo(x - 6, y + 18);
-  ctx.lineTo(x, y + 8);
-  ctx.closePath();
-  ctx.moveTo(x + box.w, y + 1);
-  ctx.lineTo(x + box.w + 11, y + 12);
-  ctx.lineTo(x + box.w + 6, y + 18);
-  ctx.lineTo(x + box.w, y + 8);
-  ctx.closePath();
+  ctx.roundRect(-17 * s, rimY - 1 * s, 34 * s, 9.5 * s, 2 * s);
   ctx.fill();
   ctx.stroke();
 
-  // 封箱膠帶與宇宙印記
-  ctx.fillStyle = "#FFF038";
-  ctx.fillRect(box.x - 18, y + 1, 36, 7);
+  // 左下極簡「此面朝上」箭頭記號
+  ctx.strokeStyle = "rgba(91, 59, 26, 0.55)";
+  ctx.lineWidth = 1.25 * s;
+  ctx.lineCap = "round";
+  for (const ax of [-halfBot + 10 * s, -halfBot + 16 * s]) {
+    ctx.beginPath();
+    ctx.moveTo(ax, -7 * s);
+    ctx.lineTo(ax, -14 * s);
+    ctx.moveTo(ax - 2.2 * s, -11.8 * s);
+    ctx.lineTo(ax, -14.2 * s);
+    ctx.lineTo(ax + 2.2 * s, -11.8 * s);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(-halfBot + 8 * s, -5 * s);
+  ctx.lineTo(-halfBot + 18 * s, -5 * s);
+  ctx.stroke();
+
+  // 右下迷你純白條碼運送貼紙（呼應方案 X 精工感）
+  const lx = halfBot - 24 * s;
+  const ly = -16.5 * s;
+  ctx.fillStyle = "#FFFFFF";
+  ctx.strokeStyle = "rgba(15, 27, 56, 0.22)";
+  ctx.lineWidth = 0.9 * s;
+  ctx.beginPath();
+  ctx.roundRect(lx, ly, 18 * s, 11.5 * s, 2 * s);
+  ctx.fill();
+  ctx.stroke();
   ctx.fillStyle = "#0B4DFF";
-  ctx.font = "800 9.5px ui-monospace, Consolas, monospace";
+  ctx.fillRect(lx + 2.5 * s, ly + 2.3 * s, 5 * s, 2.4 * s);
+  ctx.fillStyle = "#0F1B38";
+  for (let i = 0; i < 6; i += 1) {
+    ctx.fillRect(lx + (2.5 + i * 2.2) * s, ly + 6.4 * s, (i % 2 === 0 ? 1.2 : 0.8) * s, 3.2 * s);
+  }
+
+  // 中央鈷藍印記
+  ctx.fillStyle = "#0B4DFF";
+  ctx.font = `800 ${Math.max(8, Math.round(9.5 * s))}px ui-monospace, Consolas, monospace`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("KEYCAT · 0B", box.x, y + fh * 0.58);
+  ctx.fillText("KEYCAT", 0, -frontH * 0.44);
+
+  // 窩在箱內時，兩隻小貓爪可愛地扒在紙箱前緣兩側！（避開中央黃膠帶，視覺更清晰）
+  if (showRimPaws) {
+    const coat = coatOrAppearance ? resolveCoat(coatOrAppearance) : resolveCoat("cosmic");
+    for (const px of [-24 * s, 24 * s]) {
+      ctx.save();
+      ctx.translate(px, rimY + 1.5 * s);
+      // 爪下柔影
+      ctx.fillStyle = "rgba(91, 59, 26, 0.24)";
+      ctx.beginPath();
+      ctx.ellipse(0, 4.4 * s, 6.2 * s, 2.3 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // 白貼紙邊＋毛色小圓爪
+      ctx.fillStyle = coat.fur;
+      ctx.strokeStyle = "#FFFFFF";
+      ctx.lineWidth = 3 * s;
+      ctx.beginPath();
+      ctx.ellipse(0, 0.5 * s, 6.2 * s, 4.6 * s, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fill();
+      if (coat.innerStroke) {
+        ctx.strokeStyle = coat.innerStroke;
+        ctx.lineWidth = 1.15 * s;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
   ctx.restore();
 }
 
@@ -996,8 +1210,10 @@ export function renderStage(ctx, cat, { coatName = "cosmic", appearance = null, 
   ctx.restore();
 
   drawYarn(ctx, cat.yarn);
+
+  const behindFront = isCatInsideBoxLayer(cat);
   if (cat.box) drawBoxBack(ctx, cat.box);
-  if (cat.box && !cat.inBox && cat.y > cat.box.y + 4) drawBoxFront(ctx, cat.box);
+  if (cat.box && !behindFront) drawBoxFront(ctx, cat.box, appearance ?? coatName, false);
 
   const lookTarget = cat.butterfly
     ? { x: cat.butterfly.x, y: cat.butterfly.y }
@@ -1005,8 +1221,13 @@ export function renderStage(ctx, cat, { coatName = "cosmic", appearance = null, 
       ? { x: cat.pointer.x, y: cat.pointer.y }
       : null;
   const lookAngle = lookTarget ? Math.atan2(lookTarget.y - proj.head.y, lookTarget.x - proj.head.x) : null;
-  drawCosmicCat(ctx, proj, { coatName, appearance, showBones, time: cat.time, lookAngle });
-  if (cat.box && (cat.inBox || cat.y <= cat.box.y + 4)) drawBoxFront(ctx, cat.box);
+
+  ctx.save();
+  if (cat.box && behindFront) applyBoxInteriorClip(ctx, cat.box);
+  drawCosmicCat(ctx, proj, { coatName, appearance, showBones, hideShadow: Boolean(cat.inBox), time: cat.time, lookAngle });
+  ctx.restore();
+
+  if (cat.box && behindFront) drawBoxFront(ctx, cat.box, appearance ?? coatName, Boolean(cat.inBox));
   drawButterfly(ctx, cat.butterfly, cat.time);
   drawTokenChip(ctx, cat.tokenChip);
 

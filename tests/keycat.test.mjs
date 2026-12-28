@@ -157,13 +157,29 @@ test("cosmicRig supports butterfly leaping, cardboard box hop-in/pop-out, and au
 
   const catBox = createCatState(660, 410);
   triggerAction(catBox, "box");
-  let entered = false;
-  for (let i = 0; i < 300; i += 1) {
-    if (stepCat(catBox, 0.016).includes("box-enter")) { entered = true; break; }
+  let jumped = false;
+  let maxJumpAir = 0;
+  let enterCount = 0;
+  for (let i = 0; i < 360; i += 1) {
+    const evs = stepCat(catBox, 0.016);
+    if (evs.includes("box-jump")) jumped = true;
+    if (evs.includes("box-enter")) enterCount += 1;
+    maxJumpAir = Math.max(maxJumpAir, catBox.extraAirY);
   }
-  assert.equal(entered, true, "紙箱落地後宇宙貓應主動鑽進箱中");
+  assert.equal(jumped, true, "宇宙貓應先在箱外蓄力並拋物線起跳越過箱口");
+  assert.ok(maxJumpAir > 60, `越口拋物線高度應高於紙箱上緣，實測 ${maxJumpAir}`);
+  assert.equal(enterCount, 1, "應剛好入箱一次");
   assert.equal(catBox.inBox, true);
-  assert.equal(catBox.clip, "loaf");
+  assert.equal(catBox.clip, "idle");
+
+  // 關鍵防回歸測試：進箱後滑鼠移到遠處超過 125px，絕不可反覆進出抖動或狂噴星星！
+  for (let i = 0; i < 200; i += 1) {
+    setPointer(catBox, 610, 80, true);
+    const evs = stepCat(catBox, 0.016);
+    if (evs.includes("box-enter")) enterCount += 1;
+  }
+  assert.equal(enterCount, 1, "進箱後移動游標絕不可重複觸發入箱抖動迴圈");
+  assert.equal(catBox.inBox, true, "移動游標時貓咪應安穩窩在箱內眼神跟隨");
 
   const popped = interactBoxAt(catBox, catBox.box.x, catBox.box.y - 20);
   assert.equal(popped, true, "點擊紙箱應讓貓咪驚喜彈出");
